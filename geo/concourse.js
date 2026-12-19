@@ -1,0 +1,384 @@
+import * as THREE from 'three';
+import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
+import { createSafetyNetTexture } from '../art/textures.js';
+import { createOverheadSignTexture } from '../posters.js';
+
+/**
+ * Lays the 20x20 tartan main floor at y = 0 from inner pillar line -> outer pillar line,
+ * extends mosaic flooring outward behind the outer pillars (from R6/L6 outward),
+ * and builds the half-solid / half-netted skylight roof.
+ */
+export function buildConcourse(scene, materials) {
+  const group = new THREE.Group();
+  const { ceilingHeight, tilesAcross, tileSize } = STADIUM_LAYOUT;
+
+  const ceilMat = new THREE.MeshStandardMaterial({
+    color: 0xcdcbc2,
+    roughness: 0.85,
+    emissive: new THREE.Color(0xcdcbc2),
+    emissiveIntensity: 0.0,
+    side: THREE.DoubleSide,
+  });
+
+  const netMat = new THREE.MeshStandardMaterial({
+    map: createSafetyNetTexture(),
+    transparent: true,
+    alphaTest: 0.05,
+    roughness: 0.6,
+    side: THREE.DoubleSide,
+  });
+
+  const repeatsAcross = tilesAcross / 20; // 3.15 repeats (63 tiles from inner -> outer)
+  const unitUvScale = 1 / (tileSize * 20); // 1 repeat per 2.40m
+
+  for (let i = 0; i < PILLAR_PAIRS.length - 1; i++) {
+    const p0 = PILLAR_PAIRS[i];
+    const p1 = PILLAR_PAIRS[i + 1];
+    const isBend = p0.segIndex !== p1.segIndex;
+    // Left 6 is index 9, Right 6 is index 20 -> outer half-translucent ceiling for i <= 8 or i >= 20
+    const isHalfTranslucent = i <= 8 || i >= 20;
+
+    // 1. Main floor laid from inner (V=0) -> outer (V=3.15) at y = 0
+    if (isBend) {
+      group.add(
+        makePlanarFloorQuad(
+          p0.inner,
+          p1.inner,
+          p1.outer,
+          p0.outer,
+          0,
+          materials.floorMat,
+          unitUvScale
+        )
+      );
+    } else {
+      const innerSpan = Math.hypot(p1.inner.x - p0.inner.x, p1.inner.z - p0.inner.z);
+      const repeatsAlong = innerSpan * unitUvScale;
+      group.add(
+        makeFloorQuadMesh(
+          p0.inner,
+          p1.inner,
+          p1.outer,
+          p0.outer,
+          0,
+          materials.floorMat,
+          repeatsAlong,
+          repeatsAcross
+        )
+      );
+    }
+
+    // 1b. Extend mosaic floor outward (+11.2m under 11-12 deep tiled building, +6.5m at grand entrance 13-15, +6.2m at 5-6 gate bays, +4.6m under recessed shops, +3.0m elsewhere)
+    const extDist = (i === 3 || i === 25) ? 11.2 : (i >= 13 && i <= 15) ? 6.5 : (i === 9 || i === 19) ? 6.2 : (i === 12 || i === 18) ? 4.6 : 3.0;
+    const ext0 = { x: p0.outer.x + p0.outNormal.x * extDist, z: p0.outer.z + p0.outNormal.z * extDist };
+    const ext1 = { x: p1.outer.x + p1.outNormal.x * extDist, z: p1.outer.z + p1.outNormal.z * extDist };
+    group.add(makePlanarFloorQuad(p0.outer, p1.outer, ext1, ext0, 0, materials.floorMat, unitUvScale));
+
+    // 2. Ceiling: solid concrete indoors (L6..center..R6); half-solid / half-netted skylight from R6/L6 outward
+    if (isHalfTranslucent) {
+      const mid0 = lerpPt(p0.inner, p0.outer, 0.55);
+      const mid1 = lerpPt(p1.inner, p1.outer, 0.55);
+      const ext0 = { x: p0.outer.x + p0.outNormal.x * 2.4, z: p0.outer.z + p0.outNormal.z * 2.4 };
+      const ext1 = { x: p1.outer.x + p1.outNormal.x * 2.4, z: p1.outer.z + p1.outNormal.z * 2.4 };
+
+      group.add(makeQuadMesh(p0.inner, p1.inner, mid1, mid0, ceilingHeight, ceilMat, true));
+      // Sloped safety-net skylight climbing from mid (y=4.5) up to outer shop wall (y=5.45)
+      group.add(
+        makeSlopedQuad(
+          { x: mid0.x, y: ceilingHeight, z: mid0.z },
+          { x: mid1.x, y: ceilingHeight, z: mid1.z },
+          { x: ext1.x, y: ceilingHeight + 0.95, z: ext1.z },
+          { x: ext0.x, y: ceilingHeight + 0.95, z: ext0.z },
+          netMat
+        )
+      );
+
+      // Sloped steel roof beams along the skylight edges + X-shaped cross-bracing (Photo 82c5a295)
+      const addSkylightBeam = (aPt, ay, bPt, by, w = 0.14, h = 0.2) => {
+        const sV = new THREE.Vector3(aPt.x, ay, aPt.z);
+        const eV = new THREE.Vector3(bPt.x, by, bPt.z);
+        const vec = new THREE.Vector3().subVectors(eV, sV);
+        const len = vec.length();
+        if (len < 0.05) return;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), materials.steelMat);
+        beam.position.copy(sV).addScaledVector(vec, 0.5);
+        beam.lookAt(eV);
+        group.add(beam);
+      };
+
+      const yLow = ceilingHeight - 0.08;
+      const yHigh = ceilingHeight + 0.87;
+      addSkylightBeam(mid0, yLow, ext0, yHigh, 0.16, 0.22);
+      addSkylightBeam(mid1, yLow, ext1, yHigh, 0.16, 0.22);
+      addSkylightBeam(mid0, yLow, mid1, yLow, 0.16, 0.22);
+      addSkylightBeam(ext0, yHigh, ext1, yHigh, 0.16, 0.22);
+      // X-bracing diagonals
+      addSkylightBeam(mid0, yLow, ext1, yHigh, 0.13, 0.18);
+      addSkylightBeam(mid1, yLow, ext0, yHigh, 0.13, 0.18);
+    } else {
+      // Extend indoor solid ceiling +2.4m outward to cover Info Desk, G STORE, and connecting walls seamlessly
+      const cExt0 = { x: p0.outer.x + p0.outNormal.x * 2.4, z: p0.outer.z + p0.outNormal.z * 2.4 };
+      const cExt1 = { x: p1.outer.x + p1.outNormal.x * 2.4, z: p1.outer.z + p1.outNormal.z * 2.4 };
+      group.add(makeQuadMesh(p0.inner, p1.inner, cExt1, cExt0, ceilingHeight, ceilMat, true));
+    }
+
+    // 3. Fluorescent light strips are mounted along both sides of the concrete cross-beams below (Step 4)
+  }
+
+  // 4. Overhead cross-beams & 6x5 pillar strips sitting ON TOP at y = 0.005 (covering seams)
+  const stripWidth = tileSize * 6; // 0.72m (6 tiles wide)
+  const stripRepeatsAcross = tilesAcross / 5; // 12.6 units = 63 tiles
+
+  const stripMat = materials.darkStripMat.clone();
+  stripMat.map = materials.darkStripMat.map.clone();
+  stripMat.map.repeat.set(1, 1);
+  stripMat.map.needsUpdate = true;
+  stripMat.roughnessMap = materials.darkStripMat.roughnessMap.clone();
+  stripMat.roughnessMap.repeat.set(1, 1);
+  stripMat.roughnessMap.needsUpdate = true;
+
+  for (let i = 0; i < PILLAR_PAIRS.length; i++) {
+    const p = PILLAR_PAIRS[i];
+    const span = Math.hypot(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
+    const mid = lerpPt(p.inner, p.outer, 0.5);
+    const angle = Math.atan2(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
+
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.44, span),
+      materials.concreteMat
+    );
+    beam.position.set(mid.x, ceilingHeight - 0.22, mid.z);
+    beam.rotation.y = angle;
+    group.add(beam);
+
+    // Fluorescent light fixtures mounted along BOTH sides of the concrete cross-beam (post-game duty lights every 3rd beam)
+    const isSolidBay = i >= 9 && i <= 19;
+    const isDutyLightOn = i % 3 === 0 || i === 14 || i === 15;
+    const offTubeMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.6 });
+    const tubeMat = isDutyLightOn ? materials.lightStripMat : offTubeMat;
+    const perpX = Math.cos(angle);
+    const perpZ = -Math.sin(angle);
+    const beamTubeGeo = new THREE.BoxGeometry(0.14, 0.07, 1.85);
+    const fracs = isSolidBay ? [0.28, 0.72] : [0.28];
+    for (const side of [-0.42, 0.42]) {
+      for (const frac of fracs) {
+        const lp = lerpPt(p.inner, p.outer, frac);
+        const tube = new THREE.Mesh(beamTubeGeo, tubeMat);
+        tube.position.set(lp.x + perpX * side, ceilingHeight - 0.05, lp.z + perpZ * side);
+        tube.rotation.y = angle;
+        group.add(tube);
+      }
+    }
+    if (isDutyLightOn && i % 6 === 0) {
+      const poolLight = new THREE.PointLight(0xffe9c8, 1.8, 13, 1.7);
+      poolLight.position.set(mid.x, ceilingHeight - 0.35, mid.z);
+      group.add(poolLight);
+    }
+
+    // Overhead hanging directional signs on selected concourse cross-beams (Photos d9fa092b / a47bddb6 / 63b2058f)
+    if (i === 4 || i === 7 || i === 10 || i === 13 || i === 16 || i === 22 || i === 25) {
+      let towardHomeLeft, towardHomeRight, towardOutLeft, towardOutRight;
+      if (i === 13) {
+        // Looking toward home plate (Photo a47bddb6)
+        towardHomeLeft = '← A1   |   ↑ B1-11 · E · D';
+        towardHomeRight = 'Exit →';
+        // Looking toward outfield / 3B wing (Photo 63b2058f)
+        towardOutLeft = '← 洗手間   |   ↑ C1-13 · A2-13';
+        towardOutRight = 'A1 →';
+      } else if (i === 16) {
+        towardHomeLeft = '← Exit   |   ↑ A1-13 · C';
+        towardHomeRight = 'B1 →';
+        towardOutLeft = '← B1   |   ↑ D1-13 · B2-11 · E';
+        towardOutRight = '洗手間 →';
+      } else if (i < 14) {
+        towardHomeLeft = '← 服務台 · 電梯';
+        towardHomeRight = '↑ A1–A11 · C1–C13';
+        towardOutLeft = '2F A1–A11 區  ↑ 看台';
+        towardOutRight = '3F C1–C13 區  樓梯 →';
+      } else {
+        towardHomeLeft = '↑ B1–B11 · D1–D13';
+        towardHomeRight = '服務台 · 電梯 →';
+        towardOutLeft = '2F B1–B11 區  ↑ 看台';
+        towardOutRight = '3F D1–D13 區  樓梯 →';
+      }
+
+      const homeTex = createOverheadSignTexture(towardHomeLeft, towardHomeRight);
+      const outTex = createOverheadSignTexture(towardOutLeft, towardOutRight);
+      const edgeMat = new THREE.MeshBasicMaterial({ color: 0x132a57 });
+      const homeMat = new THREE.MeshBasicMaterial({ map: homeTex });
+      const outMat = new THREE.MeshBasicMaterial({ map: outTex });
+
+      // Local +X of signBox rotated by angle is (cos(angle), 0, -sin(angle))
+      const lx = Math.cos(angle);
+      const lz = -Math.sin(angle);
+      const toHomeX = PILLAR_PAIRS[14].outer.x - p.outer.x;
+      const toHomeZ = PILLAR_PAIRS[14].outer.z - p.outer.z;
+      const plusXFacesHome = lx * toHomeX + lz * toHomeZ >= 0;
+
+      const signPos = lerpPt(p.inner, p.outer, 0.56);
+      // A viewer standing at home plate looking toward the outfield sees the face whose normal points toward home plate
+      const signBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.56, 3.4),
+        [
+          plusXFacesHome ? outMat : homeMat,
+          plusXFacesHome ? homeMat : outMat,
+          edgeMat,
+          edgeMat,
+          edgeMat,
+          edgeMat,
+        ]
+      );
+      signBox.position.set(signPos.x, 3.72, signPos.z);
+      signBox.rotation.y = angle;
+      group.add(signBox);
+    }
+
+    const strip = makeStripMesh(p.inner, p.outer, stripWidth, stripRepeatsAcross, stripMat);
+    group.add(strip);
+  }
+
+  scene.add(group);
+  return group;
+}
+
+function makeFloorQuadMesh(in0, in1, out1, out0, y, mat, repeatsAlong, repeatsAcross) {
+  const positions = new Float32Array([
+    in0.x, y, in0.z,
+    in1.x, y, in1.z,
+    out1.x, y, out1.z,
+    out0.x, y, out0.z,
+  ]);
+  const uvs = new Float32Array([
+    0, 0,
+    repeatsAlong, 0,
+    repeatsAlong, repeatsAcross,
+    0, repeatsAcross,
+  ]);
+  const indices = [0, 3, 1, 1, 3, 2];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makePlanarFloorQuad(a, b, c, d, y, mat, uvScale) {
+  const positions = new Float32Array([
+    a.x, y, a.z,
+    b.x, y, b.z,
+    c.x, y, c.z,
+    d.x, y, d.z,
+  ]);
+
+  const ex = b.x - a.x;
+  const ez = b.z - a.z;
+  const len = Math.hypot(ex, ez) || 1;
+  const ux = ex / len;
+  const uz = ez / len;
+  const vx = -uz;
+  const vz = ux;
+
+  const proj = (pt) => {
+    const dx = pt.x - a.x;
+    const dz = pt.z - a.z;
+    return [(dx * ux + dz * uz) * uvScale, (dx * vx + dz * vz) * uvScale];
+  };
+
+  const [ua, va] = proj(a);
+  const [ub, vb] = proj(b);
+  const [uc, vc] = proj(c);
+  const [ud, vd] = proj(d);
+
+  const uvs = new Float32Array([ua, va, ub, vb, uc, vc, ud, vd]);
+  const indices = [0, 3, 1, 1, 3, 2];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makeStripMesh(pIn, pOut, width, repeatsAcross, mat) {
+  const dx = pOut.x - pIn.x;
+  const dz = pOut.z - pIn.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const px = (-dz / len) * (width * 0.5);
+  const pz = (dx / len) * (width * 0.5);
+
+  const positions = new Float32Array([
+    pIn.x - px, 0.005, pIn.z - pz,
+    pIn.x + px, 0.005, pIn.z + pz,
+    pOut.x + px, 0.005, pOut.z + pz,
+    pOut.x - px, 0.005, pOut.z - pz,
+  ]);
+  const uvs = new Float32Array([
+    0, 0,
+    1, 0,
+    1, repeatsAcross,
+    0, repeatsAcross,
+  ]);
+  const indices = [0, 1, 3, 1, 2, 3];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makeSlopedQuad(a, b, c, d, mat) {
+  const positions = new Float32Array([
+    a.x, a.y, a.z,
+    b.x, b.y, b.z,
+    c.x, c.y, c.z,
+    d.x, d.y, d.z,
+  ]);
+  const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const indices = [0, 1, 3, 1, 2, 3];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
+}
+
+function makeQuadMesh(a, b, c, d, y, mat, faceDown) {
+  const positions = new Float32Array([
+    a.x, y, a.z,
+    b.x, y, b.z,
+    c.x, y, c.z,
+    d.x, y, d.z,
+  ]);
+  const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const indices = faceDown ? [0, 1, 3, 1, 2, 3] : [0, 3, 1, 1, 3, 2];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = !faceDown;
+  return mesh;
+}
+
+function lerpPt(p, q, t) {
+  return { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t };
+}

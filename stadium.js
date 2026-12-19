@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import {
+  createFloorTileTextures,
+  createBorderTileTextures,
+  createDarkStripTextures,
+  createWhiteLineTextures,
+  createGreenLineTextures,
+  createConcreteTexture,
+  createTactileTexture,
+} from './art/textures.js';
+import { createProceduralProbe } from './art/probe.js';
+import { buildConcourse } from './geo/concourse.js';
+import { buildPillars } from './geo/pillars.js';
+import { buildStairs } from './geo/stairs.js';
+import { buildBooths } from './geo/booths.js';
+import { buildInfield } from './geo/infield.js';
+import { createPlayerController } from './player/controller.js';
+import { createGameLoop } from './game/loop.js';
+
+const canvas = document.getElementById('game');
+const loaderEl = document.getElementById('loader');
+const progressEl = document.getElementById('loadProgress');
+const statusEl = document.getElementById('loadStatus');
+const zoneBadgeEl = document.getElementById('zoneBadge');
+
+function setProgress(value, text) {
+  progressEl.value = value;
+  statusEl.textContent = text;
+}
+
+async function init() {
+  setProgress(0.15, '初始化 WebGL 渲染器...');
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.58;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x03050a); // Deep blackout night sky (Photo 0fae0165)
+  scene.fog = new THREE.FogExp2(0x03050a, 0.0082);
+
+  // Environment reflection probe
+  scene.environment = createProceduralProbe(renderer);
+
+  const camera = new THREE.PerspectiveCamera(
+    68,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    420
+  );
+
+  // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, 0.14);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0x384b6b, 0.12);
+  sunLight.position.set(28, 45, -35);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.left = -110;
+  sunLight.shadow.camera.right = 110;
+  sunLight.shadow.camera.top = 110;
+  sunLight.shadow.camera.bottom = -110;
+  sunLight.shadow.camera.far = 260;
+  sunLight.shadow.bias = -0.002;
+  sunLight.shadow.normalBias = 0.08;
+  scene.add(sunLight);
+
+  // Subtle blue stadium accent light near home plate
+  const accentLight = new THREE.PointLight(0x4f94ff, 1.4, 14);
+  accentLight.position.set(0, 3.8, -3.5);
+  scene.add(accentLight);
+
+  // Focused infield spotlight illuminating pitcher's mound & home plate in the dark (Photo 0fae0165)
+  const fieldSpot = new THREE.SpotLight(0xfff4e0, 180, 130, Math.PI * 0.18, 0.65, 1.3);
+  fieldSpot.position.set(0, 34, -42);
+  fieldSpot.target.position.set(0, -6.4, -76);
+  scene.add(fieldSpot);
+  scene.add(fieldSpot.target);
+
+  setProgress(0.45, '生成地磚與建築材質...');
+
+  const floorTex = createFloorTileTextures();
+  const borderFloorTex = createBorderTileTextures();
+  const darkStripTex = createDarkStripTextures();
+  const whiteLineTex = createWhiteLineTextures();
+  const greenLineTex = createGreenLineTextures();
+  const concreteTex = createConcreteTexture('#cdcbc2', false);
+  const wallTex = createConcreteTexture('#c6c7c2', true);
+  wallTex.repeat.set(6, 2);
+
+  const materials = {
+    floorMat: new THREE.MeshStandardMaterial({
+      map: floorTex.map,
+      roughnessMap: floorTex.roughnessMap,
+      roughness: 0.72,
+      metalness: 0.08,
+      envMapIntensity: 1.25,
+    }),
+    darkStripMat: new THREE.MeshStandardMaterial({
+      map: darkStripTex.map,
+      roughnessMap: darkStripTex.roughnessMap,
+      roughness: 0.85,
+      metalness: 0.05,
+    }),
+    whiteLineMat: new THREE.MeshStandardMaterial({
+      map: whiteLineTex.map,
+      roughnessMap: whiteLineTex.roughnessMap,
+      roughness: 0.78,
+      metalness: 0.05,
+    }),
+    greenLineMat: new THREE.MeshStandardMaterial({
+      map: greenLineTex.map,
+      roughnessMap: greenLineTex.roughnessMap,
+      roughness: 0.78,
+      metalness: 0.05,
+    }),
+    borderFloorMat: new THREE.MeshStandardMaterial({
+      map: borderFloorTex.map,
+      roughnessMap: borderFloorTex.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.05,
+    }),
+    tactileMat: new THREE.MeshStandardMaterial({
+      map: createTactileTexture(),
+      roughness: 0.85,
+    }),
+    concreteMat: new THREE.MeshStandardMaterial({
+      map: concreteTex,
+      roughness: 0.88,
+    }),
+    wallMat: new THREE.MeshStandardMaterial({
+      map: wallTex,
+      roughness: 0.82,
+    }),
+    steelMat: new THREE.MeshStandardMaterial({
+      color: 0x7b838e,
+      roughness: 0.42,
+      metalness: 0.65,
+    }),
+    greenRailMat: new THREE.MeshStandardMaterial({
+      color: 0x1c6b47,
+      roughness: 0.48,
+      metalness: 0.25,
+    }),
+    guardiansBlueMat: new THREE.MeshStandardMaterial({
+      color: 0x153063,
+      roughness: 0.55,
+    }),
+    barrierMat: new THREE.MeshStandardMaterial({
+      color: 0x1e242e,
+      roughness: 0.45,
+      metalness: 0.35,
+    }),
+    lightStripMat: new THREE.MeshBasicMaterial({
+      color: 0xf8fbff,
+    }),
+  };
+
+  setProgress(0.7, '建置 2F 內野環狀大廳與看台...');
+
+  const concourseGroup = buildConcourse(scene, materials);
+  const pillarsGroup = buildPillars(scene, materials);
+  const stairsGroup = buildStairs(scene, materials);
+  const boothsGroup = buildBooths(scene, materials);
+  const infieldGroup = buildInfield(scene, materials);
+
+  setProgress(0.95, '準備就緒...');
+  const player = createPlayerController(camera, canvas, zoneBadgeEl);
+
+  let currentMode = 'single';
+  const gameLoop = createGameLoop({
+    scene,
+    player,
+    materials,
+    groups: {
+      concourse: concourseGroup,
+      pillars: pillarsGroup,
+      stairs: stairsGroup,
+      booths: boothsGroup,
+      infield: infieldGroup,
+    },
+    ui: {
+      inningBadge: document.getElementById('inningBadge'),
+      modeBadge: document.getElementById('modeBadge'),
+      toastEl: document.getElementById('gameToast'),
+      fadeEl: document.getElementById('transitionFade'),
+      victoryEl: document.getElementById('victoryOverlay'),
+      victoryStatsEl: document.getElementById('victoryStats'),
+    },
+  });
+
+  const modeABtn = document.getElementById('modeABtn');
+  const modeCBtn = document.getElementById('modeCBtn');
+  const applyMode = (mode) => {
+    currentMode = mode;
+    gameLoop.setMode(mode);
+    modeABtn?.classList.toggle('active', mode === 'single');
+    modeCBtn?.classList.toggle('active', mode === 'random_elevator');
+  };
+  modeABtn?.addEventListener('click', () => applyMode('single'));
+  modeCBtn?.addEventListener('click', () => applyMode('random_elevator'));
+  document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'random_elevator' : 'single');
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  setProgress(1, '完成');
+  setTimeout(() => {
+    loaderEl.classList.add('hidden');
+  }, 250);
+
+  let prevTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - prevTime) / 1000);
+    prevTime = now;
+
+    player.update(dt);
+    gameLoop.update(dt, now * 0.001);
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+init();

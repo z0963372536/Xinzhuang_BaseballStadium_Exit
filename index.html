@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>新莊棒球場 2F 內野大廳</title>
+    <link rel="stylesheet" href="/stadium.css" />
+  </head>
+  <body>
+    <canvas tabindex="0" id="game" aria-label="新莊棒球場 2F 內野大廳"></canvas>
+
+    <div id="loader">
+      <div class="loader-card">
+        <h1>新莊棒球場<small>XINZHUANG BASEBALL STADIUM · 2F</small></h1>
+        <progress max="1" value="0" id="loadProgress" aria-label="載入球場"></progress>
+        <p role="status" id="loadStatus">正在建置內野大廳...</p>
+      </div>
+    </div>
+
+    <div id="crosshair" aria-hidden="true"></div>
+
+    <div id="hud">
+      <div id="zoneBadge">本壘後方大廳 · A1 / B1</div>
+      <div id="gameBadges">
+        <div id="inningBadge">第 1 局 / 9 局</div>
+        <div id="modeBadge">模式 A：單側精華 (B1→B11)</div>
+        <button id="modeABtn" class="mode-btn active" type="button">方案 A 單側</button>
+        <button id="modeCBtn" class="mode-btn" type="button">方案 C 雙向</button>
+      </div>
+      <div id="gameToast" role="status"></div>
+      <div id="controlsHint">
+        點擊畫面鎖定視角 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 · <kbd>Shift</kbd> 快走 · <kbd>M</kbd> 切換模式 · <kbd>Esc</kbd> 釋放滑鼠
+      </div>
+    </div>
+
+    <div id="transitionFade" aria-hidden="true"></div>
+
+    <div id="victoryOverlay" class="hidden">
+      <div class="victory-card">
+        <h2>9 局結束！成功散場離開球場</h2>
+        <p id="victoryStats">通關時間：0 秒 · 失誤次數：0 次</p>
+        <button id="restartBtn" type="button">再玩一次</button>
+      </div>
+    </div>
+
+    <script type="module" src="/stadium.js"></script>
+  </body>
+</html>

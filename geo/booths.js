@@ -1,0 +1,1555 @@
+import * as THREE from 'three';
+import { PILLAR_PAIRS } from './layout.js';
+import { createOverheadSignTexture, createGuardiansPillarTexture } from '../posters.js';
+import { createWoodPlankTexture } from '../art/textures.js';
+
+/**
+ * Builds the recessed shop booth structure in front of the outer staircases
+ * (Right 14-15 [bay 28] and symmetric Left 14-15 [bay 0]),
+ * with blank placeholder signboards and circular side lightboxes.
+ */
+export function buildBooths(scene, materials) {
+  const group = new THREE.Group();
+
+  const whiteTileWallMat = new THREE.MeshStandardMaterial({
+    map: createSmallTileWallTexture('#d4d5d0'),
+    roughness: 0.72,
+  });
+
+  const awningMat = new THREE.MeshStandardMaterial({
+    color: 0x262930,
+    roughness: 0.8,
+  });
+
+  const counterTopMat = new THREE.MeshStandardMaterial({
+    color: 0xebe9e2,
+    roughness: 0.35,
+  });
+
+  const counterBaseMat = new THREE.MeshStandardMaterial({
+    color: 0x1d2026,
+    roughness: 0.65,
+  });
+
+  const steelDoorMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa1a8,
+    roughness: 0.32,
+    metalness: 0.78,
+  });
+
+  const menuGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3d6,
+    emissive: new THREE.Color(0xffe4a8),
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  });
+
+  const signBlankMat = new THREE.MeshStandardMaterial({
+    color: 0x22262e,
+    roughness: 0.5,
+  });
+
+  const roundLightMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f6f8,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
+  });
+
+  // 1. Home-plate Grand Entrance & Elevator Core (bays 13-15, 左2..左1..右1..右2)
+  group.add(
+    createHomePlateEntrance(
+      PILLAR_PAIRS[13],
+      PILLAR_PAIRS[14],
+      PILLAR_PAIRS[15],
+      PILLAR_PAIRS[16],
+      materials
+    )
+  );
+
+  // 2. Information Desk (服務台) between 左2 and 左3 (bay 12, matching Photos ae83518a / b64e3081)
+  group.add(createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials));
+
+  // 3. Taipei Fubon Bank ATM + Corridor + Folding Tables between 右2 and 右3 (bay 16, Photo 48abd54f)
+  group.add(createRight23Bay(PILLAR_PAIRS[16], PILLAR_PAIRS[17], materials));
+
+  // 3b. G STORE flagship shop on 1st-base front section (右3-右4, bay 17)
+  group.add(createGStore(PILLAR_PAIRS[17], PILLAR_PAIRS[18], whiteTileWallMat, steelDoorMat));
+
+  // 4. Recessed shop booths at:
+  //    - bay 25 (右11-12) & symmetric bay 3 (左11-12)
+  //    - bay 18 (右4-5, front 1st-base booth 10)
+  for (const bayIdx of [25, 3, 18]) {
+    const p0 = PILLAR_PAIRS[bayIdx];
+    const p1 = PILLAR_PAIRS[bayIdx + 1];
+    if (!p0 || !p1) continue;
+
+    const booth = createRecessedShopBooth(p0, p1, {
+      whiteTileWallMat,
+      awningMat,
+      counterTopMat,
+      counterBaseMat,
+      steelDoorMat,
+      menuGlowMat,
+      signBlankMat,
+      roundLightMat,
+      concreteMat: materials.concreteMat,
+      steelMat: materials.steelMat,
+    });
+    group.add(booth);
+  }
+
+  // 5. Connect remaining outer-pillar bays with matching tiled building walls
+  //    (keep Grand Entrance bay 14, flanking bays 13, 15, and 5-6 gate bays 9, 19 separate)
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xd4a992, roughness: 0.68 });
+  const ventMat = new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.6 });
+  for (const bayIdx of [8, 10, 20]) {
+    const p0 = PILLAR_PAIRS[bayIdx];
+    const p1 = PILLAR_PAIRS[bayIdx + 1];
+    if (!p0 || !p1) continue;
+    group.add(
+      createConnectingWall(p0, p1, {
+        whiteTileWallMat,
+        steelDoorMat,
+        stripeMat,
+        ventMat,
+      }, bayIdx % 2 === 0)
+    );
+  }
+
+  // 5a. Fubon Guardians Coin-Operated Lockers (投幣式置物櫃) at 左3-左4 (bay 11, Photo b76c2e51)
+  group.add(createLockerBank(PILLAR_PAIRS[11], PILLAR_PAIRS[12], materials));
+
+  // 5b. Recessed exterior gate bays at 右5-右6 (bay 19) & 左5-左6 (bay 9) with Fubon blue header + roll-up grille (Photo 83475fd8)
+  for (const bayIdx of [19, 9]) {
+    const p0 = PILLAR_PAIRS[bayIdx];
+    const p1 = PILLAR_PAIRS[bayIdx + 1];
+    if (!p0 || !p1) continue;
+    group.add(createRecessedGateBay(p0, p1, { whiteTileWallMat, stripeMat, materials }));
+  }
+
+  // Unified black & walnut under-stair kiosk style placed under ALL 6 staircases:
+  // R7-8 (21), R10-11 (24), R13-14 (27) & L7-8 (7), L10-11 (4), L13-14 (1)
+  const walnutMat = new THREE.MeshStandardMaterial({
+    map: createWoodPlankTexture(),
+    roughness: 0.72,
+  });
+  const blackSteelMat = new THREE.MeshStandardMaterial({ color: 0x1a1d23, roughness: 0.45, metalness: 0.5 });
+
+  for (const cfg of [
+    { bayIdx: 21, stairDir: -1, signLeft: '← D1-13', signRight: '↑ 洗手間 / A1-13', anchorT: 0.28 },
+    { bayIdx: 24, stairDir: 1, signLeft: '← D1-13', signRight: '↑ A1-13 · B1-7 · C', anchorT: 0.72 },
+    { bayIdx: 27, stairDir: 1, signLeft: '← D1-13', signRight: '↑ 出口 / 往 3F →', anchorT: 0.72 },
+    { bayIdx: 7, stairDir: 1, signLeft: '← 洗手間 / C1-13', signRight: 'A1-13 · B1-7 →', anchorT: 0.72 },
+    { bayIdx: 4, stairDir: -1, signLeft: '← C1-13', signRight: '↑ A1-13 · B1-7 · D', anchorT: 0.28 },
+    { bayIdx: 1, stairDir: -1, signLeft: '← 出口 / 往 3F', signRight: 'C1-13 →', anchorT: 0.28 },
+  ]) {
+    const p0 = PILLAR_PAIRS[cfg.bayIdx];
+    const p1 = PILLAR_PAIRS[cfg.bayIdx + 1];
+    if (!p0 || !p1) continue;
+
+    group.add(
+      createUnderStairKiosk(p0, p1, cfg.anchorT, cfg.stairDir, {
+        counterBaseMat,
+        walnutMat,
+        awningMat,
+        blackSteelMat,
+        roundLightMat,
+      })
+    );
+
+    if (cfg.bayIdx === 24 || cfg.bayIdx === 4) {
+      const signTex = createOverheadSignTexture(cfg.signLeft, cfg.signRight);
+      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+      const mid = {
+        x: (p0.inner.x + p0.outer.x) * 0.5,
+        z: (p0.inner.z + p0.outer.z) * 0.5,
+      };
+      const beamAngle = Math.atan2(p0.outer.x - p0.inner.x, p0.outer.z - p0.inner.z);
+      const dirSign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 3.8), signMat);
+      dirSign.position.set(mid.x, 3.65, mid.z);
+      dirSign.rotation.y = beamAngle;
+      group.add(dirSign);
+    }
+  }
+
+  scene.add(group);
+  return group;
+}
+
+function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
+  const kGroup = new THREE.Group();
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  // Match exact staircase origin (bay midpoint, +1.05m outward) & runLen from geo/stairs.js
+  const outOffset = 1.05 / 7.56;
+  const aOut = {
+    x: p0.inner.x + (p0.outer.x - p0.inner.x) * (1 + outOffset),
+    z: p0.inner.z + (p0.outer.z - p0.inner.z) * (1 + outOffset),
+  };
+  const bOut = {
+    x: p1.inner.x + (p1.outer.x - p1.inner.x) * (1 + outOffset),
+    z: p1.inner.z + (p1.outer.z - p1.inner.z) * (1 + outOffset),
+  };
+
+  const bayMidX = (aOut.x + bOut.x) * 0.5;
+  const bayMidZ = (aOut.z + bOut.z) * 0.5;
+  const baySpan = Math.hypot(bOut.x - aOut.x, bOut.z - aOut.z);
+  const runLen = Math.min(5.4, baySpan - 1.6);
+  const totalRise = 2.95;
+
+  kGroup.position.set(bayMidX, 0, bayMidZ);
+  kGroup.lookAt(bayMidX - nx * 5, 0, bayMidZ - nz * 5);
+
+  // Determine which local X direction (+1 or -1) points toward the top of the stairs
+  const topEdge = stairDir > 0 ? p1.outer : p0.outer;
+  const localXAxisX = -nz;
+  const localXAxisZ = nx;
+  const dotTop = (topEdge.x - bayMidX) * localXAxisX + (topEdge.z - bayMidZ) * localXAxisZ;
+  const topSign = dotTop >= 0 ? 1 : -1;
+
+  // Exact stair coordinates along local X:
+  // s = +topSign * (runLen/2) is top of stairs (y = totalRise)
+  // s = -topSign * (runLen/2) is exact foot of stairs (y = 0)
+  const sFoot = -topSign * (runLen * 0.5);
+  const sTop = topSign * (runLen * 0.5);
+  const baseH = 0.88;
+  const yAwning = 2.3;
+
+  const sKnee = sFoot + topSign * ((baseH / totalRise) * runLen);
+  const sMeet = sFoot + topSign * ((yAwning / totalRise) * runLen);
+  const sOuterEnd = sTop + topSign * 0.75; // extends under the top landing toward the pillar
+
+  const w = Math.abs(sOuterEnd - sMeet);
+  const d = 1.65;
+  const bodyCenter = (sOuterEnd + sMeet) * 0.5;
+
+  // Matte black lower counter body
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, baseH, d), mats.counterBaseMat);
+  base.position.set(bodyCenter, baseH / 2, 0);
+  kGroup.add(base);
+
+  // Extended horizontal + sloped matte-black skirt matching exact stair foot & slope
+  const skirtShape = new THREE.Shape();
+  skirtShape.moveTo(sMeet, 0);
+  skirtShape.lineTo(sFoot, 0);
+  skirtShape.lineTo(sKnee, baseH);
+  skirtShape.lineTo(sMeet, baseH);
+  skirtShape.closePath();
+
+  const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, { depth: d, bevelEnabled: false });
+  skirtGeo.translate(0, 0, -d * 0.5);
+  const skirtMesh = new THREE.Mesh(skirtGeo, mats.counterBaseMat);
+  kGroup.add(skirtMesh);
+
+  // Dense vertical black metal slats + dark solid backing triangle (blocks see-through)
+  const slatCount = 26;
+  for (let s = 1; s < slatCount; s++) {
+    const frac = s / slatCount;
+    const sx = sMeet + (sKnee - sMeet) * frac;
+    const yTop = yAwning * (1 - frac) + baseH * frac;
+    const slatH = Math.max(0.08, yTop - baseH);
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.035, slatH, 0.035), mats.blackSteelMat);
+    slat.position.set(sx, baseH + slatH * 0.5, d * 0.48);
+    kGroup.add(slat);
+  }
+
+  const triShape = new THREE.Shape();
+  triShape.moveTo(sMeet, baseH);
+  triShape.lineTo(sKnee, baseH);
+  triShape.lineTo(sMeet, yAwning);
+  triShape.closePath();
+  const triBack = new THREE.Mesh(
+    new THREE.ShapeGeometry(triShape),
+    new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.9, side: THREE.DoubleSide })
+  );
+  triBack.position.set(0, 0, d * 0.44);
+  kGroup.add(triBack);
+
+  // Warm walnut wood upper counter rim + interior wood back panel
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.24, d + 0.08), mats.walnutMat);
+  counter.position.set(bodyCenter, baseH + 0.12, 0);
+  kGroup.add(counter);
+
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 1.35, 0.08), mats.walnutMat);
+  backPanel.position.set(bodyCenter, baseH + 0.24 + 0.67, -d * 0.46);
+  kGroup.add(backPanel);
+
+  // Stair-side vertical wood divider wall closing off the view under the stairs (Photo 789b0648)
+  const sideWoodWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.45, d - 0.1), mats.walnutMat);
+  sideWoodWall.position.set(sMeet - topSign * 0.05, baseH + 0.24 + 0.72, 0);
+  kGroup.add(sideWoodWall);
+
+  // Thin black steel corner posts supporting the canopy
+  const postGeo = new THREE.BoxGeometry(0.05, 1.35, 0.05);
+  for (const px of [bodyCenter - w * 0.46, bodyCenter + w * 0.46]) {
+    const post = new THREE.Mesh(postGeo, mats.blackSteelMat);
+    post.position.set(px, baseH + 0.24 + 0.67, d * 0.46);
+    kGroup.add(post);
+  }
+
+  // Black fabric awning canopy stopping cleanly at sMeet
+  const canopyTop = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.25), mats.awningMat);
+  canopyTop.position.set(bodyCenter, 2.45, 0.06);
+  canopyTop.rotation.x = 0.15;
+  kGroup.add(canopyTop);
+
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.32, 0.06), mats.awningMat);
+  fascia.position.set(bodyCenter, 2.32, d * 0.5 + 0.12);
+  kGroup.add(fascia);
+
+  // Small blank square glowing lightbox on the stair-side corner of the awning
+  const sqBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.1), mats.roundLightMat);
+  sqBox.position.set(sMeet - topSign * 0.15, 2.25, d * 0.5 + 0.16);
+  kGroup.add(sqBox);
+
+  return kGroup;
+}
+
+function createRecessedShopBooth(p0, p1, mats) {
+  const boothGroup = new THREE.Group();
+
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+  const angle = Math.atan2(dx, dz);
+
+  // Center of outer bay edge
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+
+  // Outward normal (away from concourse)
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  // Push the shop facade 2.2m OUTWARD past the outer pillar line (+nx, +nz)
+  // so the outer pillars stand in front of the shop just like Photo 0929ab8c.
+  const setback = 2.2;
+  boothGroup.position.set(midX + nx * setback, 0, midZ + nz * setback);
+  boothGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  // Skylight roof beams are now built cleanly in concourse.js
+
+  const wallH = 5.4;
+  const recessDepth = 2.1;
+  const buildingDepth = 8.5;
+  const shopW = bayLen * 0.62;
+  const shopZOffset = -recessDepth * 0.5;
+
+  // 1. Deep tiled outer building enclosing the booth + side walls + roof + rooftop railing (Photo 8d503949)
+  const backWall = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.6, wallH, 0.28),
+    mats.whiteTileWallMat
+  );
+  backWall.position.set(0, wallH / 2, -buildingDepth);
+  boothGroup.add(backWall);
+
+  // Shop rear partition at recessDepth
+  const shopBackWall = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.4, wallH, 0.24),
+    mats.whiteTileWallMat
+  );
+  shopBackWall.position.set(0, wallH / 2, -recessDepth);
+  boothGroup.add(shopBackWall);
+
+  // Roof slab closing the top of the deep tiled building
+  const roofSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.6, 0.22, buildingDepth + 0.2),
+    mats.whiteTileWallMat
+  );
+  roofSlab.position.set(0, wallH - 0.11, -buildingDepth * 0.5 - 0.05);
+  boothGroup.add(roofSlab);
+
+  // End walls closing both sides of the deep tiled building + stainless steel service door facing 12–13
+  for (const endSign of [-1, 1]) {
+    const endX = endSign * (bayLen * 0.5 + 0.18);
+    const endWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, wallH, buildingDepth + 0.2),
+      mats.whiteTileWallMat
+    );
+    endWall.position.set(endX, wallH * 0.5, -buildingDepth * 0.5 - 0.05);
+    boothGroup.add(endWall);
+
+    const endDoor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, 0.9), mats.steelDoorMat);
+    endDoor.position.set(endX + endSign * 0.14, 1.05, -2.6);
+    boothGroup.add(endDoor);
+  }
+
+  // Rooftop tubular metal safety railings (y = wallH .. wallH + 1.05)
+  const roofRailMat = mats.blackSteelMat;
+  const rH = 1.05;
+  for (const rz of [-0.15, -buildingDepth + 0.05]) {
+    for (const ry of [0.52, rH]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.5, 0.04, 0.04), roofRailMat);
+      bar.position.set(0, wallH + ry, rz);
+      boothGroup.add(bar);
+    }
+    for (let p = 0; p <= 4; p++) {
+      const px = -bayLen * 0.5 + (p / 4) * bayLen;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, rH, 0.04), roofRailMat);
+      post.position.set(px, wallH + rH * 0.5, rz);
+      boothGroup.add(post);
+    }
+  }
+  for (const endSign of [-1, 1]) {
+    const endX = endSign * (bayLen * 0.5 + 0.18);
+    for (const ry of [0.52, rH]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, buildingDepth), roofRailMat);
+      bar.position.set(endX, wallH + ry, -buildingDepth * 0.5 - 0.05);
+      boothGroup.add(bar);
+    }
+    for (let p = 0; p <= 4; p++) {
+      const pz = -0.15 - (p / 4) * (buildingDepth - 0.2);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, rH, 0.04), roofRailMat);
+      post.position.set(endX, wallH + rH * 0.5, pz);
+      boothGroup.add(post);
+    }
+  }
+
+  // Upper tiled facade above the shop opening (y = 2.75 .. 5.4)
+  const upperFacade = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.4, wallH - 2.75, 0.25),
+    mats.whiteTileWallMat
+  );
+  upperFacade.position.set(0, 2.75 + (wallH - 2.75) / 2, -0.15);
+  boothGroup.add(upperFacade);
+
+  // Right-side tiled wall panel (next to the booth opening) with stainless steel door & vent
+  const sideW = bayLen - shopW - 0.8;
+  if (sideW > 0.5) {
+    const sideWall = new THREE.Mesh(
+      new THREE.BoxGeometry(sideW, 2.8, 0.35),
+      mats.whiteTileWallMat
+    );
+    sideWall.position.set(bayLen * 0.5 - sideW * 0.5 - 0.2, 1.4, -0.2);
+    boothGroup.add(sideWall);
+
+    // Stainless steel utility door
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.06), mats.steelDoorMat);
+    door.position.set(bayLen * 0.5 - sideW * 0.55 - 0.2, 1.05, -0.02);
+    boothGroup.add(door);
+  }
+
+  // Side partition walls enclosing the recessed shop
+  for (const sx of [-shopW * 0.5 - 0.4, shopW * 0.5 - 0.4]) {
+    const sideP = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 2.8, recessDepth),
+      mats.whiteTileWallMat
+    );
+    sideP.position.set(sx, 1.4, shopZOffset);
+    boothGroup.add(sideP);
+  }
+
+  // 2. Shop interior floor & warm ceiling
+  const shopCenterX = -0.4;
+  const interiorCeil = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW, 0.12, recessDepth),
+    mats.concreteMat
+  );
+  interiorCeil.position.set(shopCenterX, 2.7, shopZOffset);
+  boothGroup.add(interiorCeil);
+
+  // Warm interior point light
+  const shopLight = new THREE.PointLight(0xffe7ba, 3.2, 9);
+  shopLight.position.set(shopCenterX, 2.45, -0.8);
+  boothGroup.add(shopLight);
+
+  // 3. Service Counter (dark base + white counter top)
+  const counterBase = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW - 0.2, 0.96, 0.72),
+    mats.counterBaseMat
+  );
+  counterBase.position.set(shopCenterX, 0.48, -0.45);
+  boothGroup.add(counterBase);
+
+  const counterTop = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW - 0.1, 0.08, 0.84),
+    mats.counterTopMat
+  );
+  counterTop.position.set(shopCenterX, 0.98, -0.45);
+  boothGroup.add(counterTop);
+
+  // 4. Glowing blank menu lightboxes above the counter
+  const menuBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW - 0.4, 0.54, 0.08),
+    mats.menuGlowMat
+  );
+  menuBoard.position.set(shopCenterX, 2.25, -0.55);
+  menuBoard.rotation.x = 0.24;
+  boothGroup.add(menuBoard);
+
+  // 5. Sloped dark charcoal awning (斜雨棚)
+  const awning = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW + 0.8, 0.08, 1.35),
+    mats.awningMat
+  );
+  awning.position.set(shopCenterX, 2.85, 0.45);
+  awning.rotation.x = 0.42;
+  boothGroup.add(awning);
+
+  // 6. Blank vertical signboard + protruding circular lightbox mounted on the front outer pillar
+  const signPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.82, 2.6, 0.12),
+    mats.signBlankMat
+  );
+  signPanel.position.set(-bayLen * 0.5 + 0.1, 1.75, setback + 0.42);
+  boothGroup.add(signPanel);
+
+  const roundBox = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.14, 24),
+    mats.roundLightMat
+  );
+  roundBox.rotation.z = Math.PI / 2;
+  roundBox.position.set(-bayLen * 0.5 + 0.65, 2.65, setback + 0.42);
+  boothGroup.add(roundBox);
+
+  return boothGroup;
+}
+
+function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
+  const entGroup = new THREE.Group();
+  const midX = (pL.outer.x + pR.outer.x) * 0.5;
+  const midZ = (pL.outer.z + pR.outer.z) * 0.5;
+  const elevOffset = 42 * 0.12; // 5.04m behind outer pillars
+
+  // 1. Central matte medium-dark grey Open Elevator Cab (電梯，開放走入)
+  const elevMat = new THREE.MeshStandardMaterial({ color: 0x7a8088, roughness: 0.72 });
+  const elevCabMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.45, metalness: 0.35 });
+  const elevZ = midZ + elevOffset - 0.01;
+
+  // Left, right, back, and top walls forming an open walk-in elevator shaft (opening = 1.4m wide)
+  for (const sx of [-1.02, 1.02]) {
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.62, 4.5, 2.0), elevMat);
+    sideWall.position.set(midX + sx, 2.25, midZ + elevOffset + 1.0);
+    entGroup.add(sideWall);
+  }
+  const backElevWall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.5, 0.28), elevCabMat);
+  backElevWall.position.set(midX, 2.25, midZ + elevOffset + 1.9);
+  entGroup.add(backElevWall);
+  const topElevWall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.65, 2.0), elevMat);
+  topElevWall.position.set(midX, 3.675, midZ + elevOffset + 1.0);
+  entGroup.add(topElevWall);
+
+  const elevCabFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.45, 1.9),
+    new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6 })
+  );
+  elevCabFloor.rotation.x = -Math.PI / 2;
+  elevCabFloor.position.set(midX, 0.01, midZ + elevOffset + 0.95);
+  entGroup.add(elevCabFloor);
+
+  const elevLight = new THREE.PointLight(0xe0f2fe, 2.4, 6);
+  elevLight.position.set(midX, 2.75, midZ + elevOffset + 0.85);
+  entGroup.add(elevLight);
+
+  // Brushed stainless steel open door jamb + slid-open door panels + call button + accessibility sign
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.25, metalness: 0.85 });
+  const jambMat = new THREE.MeshStandardMaterial({ color: 0x8e959e, roughness: 0.3, metalness: 0.8 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.5, metalness: 0.6 });
+
+  const topJamb = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.08), jambMat);
+  topJamb.position.set(midX, 2.74, elevZ);
+  entGroup.add(topJamb);
+  for (const sx of [-0.72, 0.72]) {
+    const sideJamb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.74, 0.08), jambMat);
+    sideJamb.position.set(midX + sx, 1.37, elevZ);
+    entGroup.add(sideJamb);
+  }
+
+  // Animated 2-panel center-opening stainless steel doors (slide open when player approaches)
+  const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.71, 2.68, 0.045), doorMat);
+  leftDoor.position.set(midX - 0.355, 1.34, elevZ - 0.01);
+  entGroup.add(leftDoor);
+
+  const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.71, 2.68, 0.045), doorMat);
+  rightDoor.position.set(midX + 0.355, 1.34, elevZ - 0.01);
+  entGroup.add(rightDoor);
+
+  entGroup.userData.elevatorDoors = {
+    left: leftDoor,
+    right: rightDoor,
+    midX,
+    openAmount: 0,
+  };
+
+  // LED Inning Marquee Board above the elevator doorway (concourse-facing + cab-facing)
+  const mqCanvas = document.createElement('canvas');
+  mqCanvas.width = 512;
+  mqCanvas.height = 96;
+  const mqTex = new THREE.CanvasTexture(mqCanvas);
+  mqTex.colorSpace = THREE.SRGBColorSpace;
+  const mqMat = new THREE.MeshBasicMaterial({ map: mqTex });
+
+  const mqFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.9, 0.38, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 })
+  );
+  mqFrame.position.set(midX, 3.06, elevZ - 0.04);
+  entGroup.add(mqFrame);
+
+  const mqFront = new THREE.Mesh(new THREE.PlaneGeometry(1.82, 0.3), mqMat);
+  mqFront.rotation.y = Math.PI;
+  mqFront.position.set(midX, 3.06, elevZ - 0.095);
+  entGroup.add(mqFront);
+
+  const mqInside = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.24), mqMat);
+  mqInside.position.set(midX, 2.62, elevZ + 0.08);
+  entGroup.add(mqInside);
+
+  entGroup.userData.inningMarquee = {
+    canvas: mqCanvas,
+    tex: mqTex,
+  };
+
+  // Right of door: stainless call button faceplate + dark-blue plaque
+  const callPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.02), doorMat);
+  callPlate.position.set(midX + 0.82, 1.05, elevZ - 0.02);
+  entGroup.add(callPlate);
+  const plaque = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.14, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0x16346e, roughness: 0.45 })
+  );
+  plaque.position.set(midX + 0.84, 1.38, elevZ - 0.02);
+  entGroup.add(plaque);
+
+  // Left of door: intercom box + square blue accessibility/elevator sign
+  const intercom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.03), doorMat);
+  intercom.position.set(midX - 0.82, 1.1, elevZ - 0.02);
+  entGroup.add(intercom);
+  const accessSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.22, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })
+  );
+  accessSign.position.set(midX - 0.82, 2.05, elevZ - 0.02);
+  entGroup.add(accessSign);
+
+  // Symmetrical dark-metal vertical-bar security gates flanking the elevator shaft
+  for (const sideSign of [-1, 1]) {
+    const gx = midX + sideSign * 1.98;
+    const gateFrame = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.1, 0.06), darkMetalMat);
+    gateFrame.position.set(gx, 1.55, elevZ);
+    // Use vertical bars instead of a solid slab
+    gateFrame.visible = false;
+    entGroup.add(gateFrame);
+
+    for (const ry of [0.05, 2.3, 3.08]) {
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.05), darkMetalMat);
+      hBar.position.set(gx, ry, elevZ);
+      entGroup.add(hBar);
+    }
+    for (let b = 0; b <= 6; b++) {
+      const bx = gx - 0.55 + (b / 6) * 1.1;
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.08, 0.03), darkMetalMat);
+      vBar.position.set(bx, 1.54, elevZ);
+      entGroup.add(vBar);
+    }
+  }
+
+  // 2. Dark Fubon Guardians pillar branding wraps on 左1 & 右1 outer pillars (Photo ae51e470)
+  const pillarWrapMat = new THREE.MeshStandardMaterial({
+    map: createGuardiansPillarTexture(),
+    roughness: 0.5,
+  });
+  for (const p of [pL, pR]) {
+    const pAngle = Math.atan2(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
+    const wrap = new THREE.Mesh(new THREE.BoxGeometry(0.79, 3.2, 0.79), pillarWrapMat);
+    wrap.position.set(p.outer.x, 1.6, p.outer.z);
+    wrap.rotation.y = pAngle;
+    entGroup.add(wrap);
+  }
+
+  // 3. Continuous deep Guardians blue header beam spanning across 左2 .. 左1 .. 右1 .. 右2 (Photo ae51e470)
+  const blueHeaderMat = new THREE.MeshStandardMaterial({ color: 0x16346e, roughness: 0.55 });
+  const clerestoryMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    roughness: 0.2,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+  });
+  // Horizontal-slat semi-transparent metallic roll-up shutter texture (Photo 1fc15630)
+  const shCanvas = document.createElement('canvas');
+  shCanvas.width = 256;
+  shCanvas.height = 512;
+  const shCtx = shCanvas.getContext('2d');
+  shCtx.clearRect(0, 0, 256, 512);
+  // Horizontal silver-grey slats
+  for (let y = 0; y < 512; y += 12) {
+    shCtx.fillStyle = 'rgba(205, 212, 220, 0.92)';
+    shCtx.fillRect(0, y, 256, 6);
+    shCtx.fillStyle = 'rgba(130, 140, 152, 0.85)';
+    shCtx.fillRect(0, y + 6, 256, 2);
+  }
+  // Vertical guide rods + side tracks
+  shCtx.fillStyle = '#5a626e';
+  for (const vx of [0, 84, 170, 250]) {
+    shCtx.fillRect(vx, 0, 6, 512);
+  }
+  // Bottom bar
+  shCtx.fillStyle = '#475569';
+  shCtx.fillRect(0, 500, 256, 12);
+  const shTex = new THREE.CanvasTexture(shCanvas);
+  shTex.wrapS = THREE.RepeatWrapping;
+  shTex.repeat.set(3, 1);
+  shTex.colorSpace = THREE.SRGBColorSpace;
+
+  const gateMat = new THREE.MeshStandardMaterial({
+    map: shTex,
+    roughness: 0.4,
+    metalness: 0.6,
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide,
+  });
+
+  for (const [pa, pb, isCenter] of [
+    [pL2, pL, false],
+    [pL, pR, true],
+    [pR, pR2, false],
+  ]) {
+    const ax = pa.outer.x + pa.outNormal.x * elevOffset;
+    const az = pa.outer.z + pa.outNormal.z * elevOffset;
+    const bx = pb.outer.x + pb.outNormal.x * elevOffset;
+    const bz = pb.outer.z + pb.outNormal.z * elevOffset;
+    const span = Math.hypot(bx - ax, bz - az);
+    const bAngle = Math.atan2(bx - ax, bz - az);
+    const bMidX = (ax + bx) * 0.5;
+    const bMidZ = (az + bz) * 0.5;
+
+    // Deep blue horizontal header beam extending all the way up to the ceiling (y = 3.1 .. 4.52)
+    const header = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.42, span + 0.3), blueHeaderMat);
+    header.position.set(bMidX, 3.81, bMidZ);
+    header.rotation.y = bAngle;
+    entGroup.add(header);
+
+    // Concrete ceiling soffit covering the outer half of the 5.04m entrance/elevator lobby (2.4m .. 5.04m, no overlap with concourse ceiling)
+    const ceilMidX = (pa.outer.x + pb.outer.x + ax + bx) * 0.25;
+    const ceilMidZ = (pa.outer.z + pb.outer.z + az + bz) * 0.25;
+    const outerSpanD = elevOffset - 2.3;
+    const slabMidX = (pa.outer.x + pb.outer.x) * 0.5 + ((ax + bx) * 0.5 - (pa.outer.x + pb.outer.x) * 0.5) * ((2.3 + outerSpanD * 0.5) / elevOffset);
+    const slabMidZ = (pa.outer.z + pb.outer.z) * 0.5 + ((az + bz) * 0.5 - (pa.outer.z + pb.outer.z) * 0.5) * ((2.3 + outerSpanD * 0.5) / elevOffset);
+    const lobbySlab = new THREE.Mesh(
+      new THREE.BoxGeometry(outerSpanD + 0.2, 0.22, span + 0.4),
+      materials.concreteMat
+    );
+    lobbySlab.position.set(slabMidX, 4.61, slabMidZ);
+    lobbySlab.rotation.y = bAngle;
+    entGroup.add(lobbySlab);
+
+    // Longitudinal concrete beam along the outer pillar line (dFrac = 0.0)
+    const lx = (pa.outer.x + pb.outer.x) * 0.5;
+    const lz = (pa.outer.z + pb.outer.z) * 0.5;
+    const longBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.36, span + 0.4),
+      materials.concreteMat
+    );
+    longBeam.position.set(lx, 4.24, lz);
+    longBeam.rotation.y = bAngle;
+    entGroup.add(longBeam);
+
+    // Pillar-extension beams running outward to the entrance line (only along pillar lines, no extra middle beams)
+    if (isCenter) {
+      for (const subT of [-0.5, 0.5]) {
+        const subBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(elevOffset + 0.2, 0.34, 0.28),
+          materials.concreteMat
+        );
+        subBeam.position.set(
+          ceilMidX + ((bx - ax) / span) * (span * subT),
+          4.26,
+          ceilMidZ + ((bz - az) / span) * (span * subT)
+        );
+        subBeam.rotation.y = bAngle;
+        entGroup.add(subBeam);
+      }
+    }
+
+    for (const dlT of [-0.25, 0.25]) {
+      const downlight = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      downlight.position.set(
+        ceilMidX + ((bx - ax) / span) * (span * dlT),
+        4.38,
+        ceilMidZ + ((bz - az) / span) * (span * dlT)
+      );
+      entGroup.add(downlight);
+    }
+
+    // Full-span horizontal-slat metallic roll-up shutter across the flanking "入口處" bays
+    if (!isCenter) {
+      const gate = new THREE.Mesh(new THREE.PlaneGeometry(span, 3.1), gateMat);
+      gate.position.set(bMidX, 1.55, bMidZ);
+      gate.rotation.y = bAngle + Math.PI / 2;
+      entGroup.add(gate);
+
+      // Wide overhead directional sign ("D1-13  E  B1-11  |  A1-13  C1-13")
+      const signTex = createOverheadSignTexture('D1-13 · E · B1-11', 'A1-13 · C1-13');
+      const signMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.54, 4.2),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      const sMidX = (pa.outer.x + pb.outer.x) * 0.5;
+      const sMidZ = (pa.outer.z + pb.outer.z) * 0.5;
+      signMesh.position.set(sMidX, 3.72, sMidZ);
+      signMesh.rotation.y = Math.atan2(pb.outer.x - pa.outer.x, pb.outer.z - pa.outer.z);
+      entGroup.add(signMesh);
+    }
+  }
+
+  // 4. Outward side walls enclosing the Grand Entrance at 左2 (with Fubon Guardians "FIGHT ON" mural) & 右2 (Photo 6cc3b4a7)
+  const makeFightOnMuralTex = () => {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 1024, 512);
+    g.addColorStop(0, '#0f1f3d');
+    g.addColorStop(0.55, '#19376d');
+    g.addColorStop(1, '#0c1830');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Dynamic diagonal accent streaks
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.lineWidth = 6;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.moveTo(80 + k * 55, 480);
+      ctx.lineTo(360 + k * 55, 40);
+      ctx.stroke();
+    }
+
+    // Guardians shield / G emblem watermark
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.font = 'italic bold 320px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('G', 280, 370);
+
+    // Bold "FIGHT ON" + "FUBON GUARDIANS"
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic bold 118px "Noto Sans TC", sans-serif';
+    ctx.fillText('FIGHT', 640, 250);
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillText('ON', 865, 250);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 30px "Noto Sans TC", sans-serif';
+    ctx.fillText('FUBON GUARDIANS · 富邦悍將', 690, 320);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const sideWallLen = elevOffset - 0.35;
+  for (const [pEdge, isLeft] of [[pL2, true], [pR2, false]]) {
+    const swMidX = pEdge.outer.x + pEdge.outNormal.x * (0.35 + sideWallLen * 0.5);
+    const swMidZ = pEdge.outer.z + pEdge.outNormal.z * (0.35 + sideWallLen * 0.5);
+    const swAngle = Math.atan2(pEdge.outNormal.x, pEdge.outNormal.z);
+
+    const sideWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 4.52, sideWallLen),
+      isLeft ? blueHeaderMat : elevMat
+    );
+    sideWall.position.set(swMidX, 2.26, swMidZ);
+    sideWall.rotation.y = swAngle;
+    entGroup.add(sideWall);
+
+    if (isLeft) {
+      const muralTex = new THREE.TextureLoader().load('/assets/guardians-banner.jpg');
+      muralTex.colorSpace = THREE.SRGBColorSpace;
+      const mural = new THREE.Mesh(
+        new THREE.PlaneGeometry(sideWallLen - 0.2, 3.2),
+        new THREE.MeshBasicMaterial({ map: muralTex })
+      );
+      mural.position.set(swMidX + 0.16, 1.75, swMidZ);
+      mural.rotation.y = swAngle + Math.PI / 2;
+      entGroup.add(mural);
+
+      // Black-draped table in front of the FIGHT ON mural
+      const table = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.78, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.8 })
+      );
+      table.position.set(swMidX + 0.55, 0.39, swMidZ);
+      table.rotation.y = swAngle;
+      entGroup.add(table);
+    }
+  }
+
+  // Exterior plaza pavement visible outside the grand entrance (beyond the 6.5m extended tile floor)
+  const plaza = new THREE.Mesh(
+    new THREE.PlaneGeometry(42, 18),
+    new THREE.MeshStandardMaterial({ color: 0xb7b4aa, roughness: 0.9 })
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.set(midX, -0.02, midZ + 14.5);
+  entGroup.add(plaza);
+
+  return entGroup;
+}
+
+function createInfoDesk(p0, p1, counterTopMat, materials) {
+  const infoGroup = new THREE.Group();
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  infoGroup.position.set(midX + nx * 1.15, 0, midZ + nz * 1.15);
+  infoGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  // Canvas texture for counter front ("台北富邦銀行 | ⓘ INFORMATION 服務台")
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = 1024;
+  cCanvas.height = 256;
+  const cCtx = cCanvas.getContext('2d');
+  cCtx.fillStyle = '#133066';
+  cCtx.fillRect(0, 0, 1024, 256);
+  cCtx.fillStyle = '#1d4ed8';
+  cCtx.fillRect(0, 232, 1024, 24);
+  cCtx.strokeStyle = 'rgba(255,255,255,0.35)';
+  cCtx.lineWidth = 2;
+  cCtx.beginPath();
+  cCtx.moveTo(460, 28);
+  cCtx.lineTo(460, 220);
+  cCtx.stroke();
+  cCtx.fillStyle = '#ffffff';
+  cCtx.textAlign = 'center';
+  cCtx.font = 'bold 34px "Noto Sans TC", sans-serif';
+  cCtx.fillText('台北富邦銀行', 230, 118);
+  cCtx.font = '26px "Noto Sans TC", sans-serif';
+  cCtx.fillText('辦卡處', 230, 166);
+  cCtx.font = 'bold 38px "Noto Sans TC", sans-serif';
+  cCtx.fillText('ⓘ INFORMATION', 710, 118);
+  cCtx.font = 'bold 32px "Noto Sans TC", sans-serif';
+  cCtx.fillText('服務台', 710, 170);
+  const cTex = new THREE.CanvasTexture(cCanvas);
+  cTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Counter positioned toward 左2 (p1 = +X in infoGroup local frame? Let's place toward p1)
+  const ux = -nz;
+  const uz = nx;
+  const p1Sign = ((p1.outer.x - midX) * ux + (p1.outer.z - midZ) * uz) >= 0 ? 1 : -1;
+  const cCenterX = p1Sign * (bayLen * 0.14);
+  const counterW = bayLen * 0.62;
+
+  const navyMat = new THREE.MeshStandardMaterial({ color: 0x133066, roughness: 0.55 });
+  const woodTopMat = new THREE.MeshStandardMaterial({ color: 0xc28a5a, roughness: 0.45 });
+
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(counterW, 1.0, 0.96), navyMat);
+  desk.position.set(cCenterX, 0.5, 0);
+  infoGroup.add(desk);
+
+  const frontPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(counterW - 0.04, 0.96),
+    new THREE.MeshBasicMaterial({ map: cTex })
+  );
+  frontPanel.position.set(cCenterX, 0.5, 0.485);
+  infoGroup.add(frontPanel);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(counterW + 0.08, 0.08, 1.04), woodTopMat);
+  top.position.set(cCenterX, 1.04, 0);
+  infoGroup.add(top);
+
+  // Back wall behind Info Desk (navy lower wall + light concrete upper wall, leaving corridor gap near 左3)
+  const wallW = bayLen * 0.78;
+  const wallX = p1Sign * (bayLen * 0.12);
+  const wallZ = -1.55;
+  const backLower = new THREE.Mesh(new THREE.BoxGeometry(wallW, 3.55, 0.24), navyMat);
+  backLower.position.set(wallX, 1.775, wallZ);
+  infoGroup.add(backLower);
+
+  const backUpper = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.95, 0.24), materials.concreteMat);
+  backUpper.position.set(wallX, 4.025, wallZ);
+  infoGroup.add(backUpper);
+
+  // 3 dark TV screens + round clock + fire hydrant box
+  const tvMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.3, metalness: 0.3 });
+  for (const tx of [-1.4, 0.0, 1.2]) {
+    const tv = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.06), tvMat);
+    tv.position.set(wallX + tx, 2.75, wallZ + 0.14);
+    infoGroup.add(tv);
+  }
+  const clock = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.05, 20),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 })
+  );
+  clock.rotation.x = Math.PI / 2;
+  clock.position.set(wallX - 0.7, 2.75, wallZ + 0.14);
+  infoGroup.add(clock);
+
+  const hydrant = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.9, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.5 })
+  );
+  hydrant.position.set(wallX + p1Sign * 0.9, 1.65, wallZ + 0.15);
+  infoGroup.add(hydrant);
+  const hydrantRed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.32, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
+  );
+  hydrantRed.position.set(wallX + p1Sign * 0.9, 1.85, wallZ + 0.22);
+  infoGroup.add(hydrantRed);
+
+  // Glowing circular cyan-blue "i" lightbox + black wrap band on 左2 pillar (p1)
+  const p1X = p1Sign * (bayLen * 0.5);
+  const wrapBand = new THREE.Mesh(
+    new THREE.BoxGeometry(0.82, 0.65, 0.82),
+    new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.5 })
+  );
+  wrapBand.position.set(p1X, 2.65, 1.15);
+  infoGroup.add(wrapBand);
+
+  const iRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.12, 24),
+    new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })
+  );
+  iRing.rotation.z = Math.PI / 2;
+  iRing.position.set(p1X + p1Sign * 0.55, 2.65, 1.15);
+  infoGroup.add(iRing);
+
+  // Red-and-white standing AED station in front of 左3 pillar (p0)
+  const p0X = -p1Sign * (bayLen * 0.5);
+  const aedBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 1.55, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
+  );
+  aedBase.position.set(p0X, 0.775, 0.62);
+  infoGroup.add(aedBase);
+  const aedBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.44, 0.48, 0.18),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+  );
+  aedBox.position.set(p0X, 1.18, 0.46);
+  infoGroup.add(aedBox);
+
+  return infoGroup;
+}
+
+function createConnectingWall(p0, p1, mats, hasDoor = false) {
+  const wallGroup = new THREE.Group();
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  const setback = 2.2;
+  wallGroup.position.set(midX + nx * setback, 0, midZ + nz * setback);
+  wallGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  const wallH = 5.4;
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.6, wallH, 0.35),
+    mats.whiteTileWallMat
+  );
+  wall.position.set(0, wallH * 0.5, -0.18);
+  wallGroup.add(wall);
+
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.62, 0.12, 0.38),
+    mats.stripeMat
+  );
+  stripe.position.set(0, 3.25, -0.18);
+  wallGroup.add(stripe);
+
+  if (hasDoor) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.15, 0.06), mats.steelDoorMat);
+    door.position.set(-bayLen * 0.18, 1.075, 0.01);
+    wallGroup.add(door);
+
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.06), mats.ventMat);
+    vent.position.set(bayLen * 0.2, 2.1, 0.01);
+    wallGroup.add(vent);
+  }
+
+  return wallGroup;
+}
+
+function createRight23Bay(p0, p1, materials) {
+  const bGroup = new THREE.Group();
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  bGroup.position.set(midX + nx * 1.4, 0, midZ + nz * 1.4);
+  bGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  const ux = -nz;
+  const uz = nx;
+  // Determine which local X side is 右2 (p0) vs 右3 (p1)
+  const p0Sign = ((p0.outer.x - midX) * ux + (p0.outer.z - midZ) * uz) >= 0 ? 1 : -1;
+  const wallZ = -0.8; // 2.2m outward from outer pillar line
+
+  // Off-white wall + upper header over the 右3 corridor opening (leaves 1.35m wide corridor next to 右3)
+  const offWhiteMat = new THREE.MeshStandardMaterial({ color: 0xdeddd8, roughness: 0.78 });
+  const blueBandMat = new THREE.MeshStandardMaterial({ color: 0x104394, roughness: 0.55 });
+
+  const mainWallW = bayLen * 0.72;
+  const mainWallX = p0Sign * (bayLen * 0.14);
+  const mainWall = new THREE.Mesh(new THREE.BoxGeometry(mainWallW, 4.5, 0.24), offWhiteMat);
+  mainWall.position.set(mainWallX, 2.25, wallZ);
+  bGroup.add(mainWall);
+
+  const upperLintel = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.3, 1.45, 0.24), offWhiteMat);
+  upperLintel.position.set(0, 3.775, wallZ);
+  bGroup.add(upperLintel);
+
+  const blueBand = new THREE.Mesh(new THREE.BoxGeometry(mainWallW + 0.02, 0.72, 0.26), blueBandMat);
+  blueBand.position.set(mainWallX, 2.52, wallZ + 0.01);
+  bGroup.add(blueBand);
+
+  // Taipei Fubon Bank ATM Kiosk (台北富邦銀行 ATM)
+  const atmX = -p0Sign * 0.25;
+  const atmBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1.05, 2.55, 0.72),
+    new THREE.MeshStandardMaterial({ color: 0x104394, roughness: 0.5 })
+  );
+  atmBody.position.set(atmX, 1.275, wallZ + 0.42);
+  bGroup.add(atmBody);
+
+  // Glowing cyan-blue vertical edge strips + ATM screen + header
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  for (const ex of [-0.53, 0.53]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.52, 0.06), glowMat);
+    strip.position.set(atmX + ex, 1.26, wallZ + 0.78);
+    bGroup.add(strip);
+  }
+  const atmScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.66, 0.52),
+    new THREE.MeshBasicMaterial({ color: 0x93c5fd })
+  );
+  atmScreen.position.set(atmX, 1.25, wallZ + 0.79);
+  bGroup.add(atmScreen);
+
+  const texLoader = new THREE.TextureLoader();
+  const gShieldTex = texLoader.load('/assets/g-shield.jpg');
+  gShieldTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Key out the blue background of g-store.png so only crisp white "G STORE" lettering renders on any pillar color
+  const gStoreMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.45,
+    transparent: true,
+    alphaTest: 0.15,
+  });
+  const gsImg = new Image();
+  gsImg.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = gsImg.width;
+    c.height = gsImg.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(gsImg, 0, 0);
+    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+    const d = imgData.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const lum = (d[k] + d[k + 1] + d[k + 2]) / 3;
+      if (lum < 165) {
+        d[k + 3] = 0;
+      } else {
+        d[k] = 255;
+        d[k + 1] = 255;
+        d[k + 2] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    gStoreMat.map = t;
+    gStoreMat.needsUpdate = true;
+  };
+  gsImg.src = '/assets/g-store.png';
+
+  const atmHead = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.42),
+    new THREE.MeshBasicMaterial({ map: createOverheadSignTexture('台北富邦銀行', 'ATM') })
+  );
+  atmHead.position.set(atmX, 2.28, wallZ + 0.79);
+  bGroup.add(atmHead);
+
+  // Official G shield crest on lower front of ATM kiosk (lit consistently with MeshStandardMaterial)
+  const gCrestMat = new THREE.MeshStandardMaterial({ map: gShieldTex, roughness: 0.5 });
+  const atmShield = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.54, 0.68),
+    gCrestMat
+  );
+  atmShield.position.set(atmX, 0.48, wallZ + 0.79);
+  bGroup.add(atmShield);
+
+  // Fire hydrant cabinet + two grey folding tables on the 右2 half
+  const hydrant = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.9, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.5 })
+  );
+  hydrant.position.set(p0Sign * (bayLen * 0.25), 1.6, wallZ + 0.12);
+  bGroup.add(hydrant);
+
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.06, 0.74), tableMat);
+  tableTop.position.set(p0Sign * (bayLen * 0.22), 0.74, wallZ + 0.55);
+  bGroup.add(tableTop);
+  for (const lx of [-0.9, 0.9]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.64), legMat);
+    leg.position.set(p0Sign * (bayLen * 0.22) + lx, 0.37, wallZ + 0.55);
+    bGroup.add(leg);
+  }
+
+  // 右2 outer pillar (p0): dark navy-blue wrap + official "G" shield crest on front & sides
+  const p0X = p0Sign * (bayLen * 0.5);
+  const gWrap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.81, 2.4, 0.81),
+    new THREE.MeshStandardMaterial({ color: 0x104394, roughness: 0.5 })
+  );
+  gWrap.position.set(p0X, 1.75, 1.4);
+  bGroup.add(gWrap);
+
+  const gCrestFront = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.68), gCrestMat);
+  gCrestFront.position.set(p0X, 1.82, 1.4 + 0.415);
+  bGroup.add(gCrestFront);
+
+  // 右3 outer pillar (p1): black "G STORE" wrap + official G STORE logo + round glowing blue G STORE sign
+  const p1X = -p0Sign * (bayLen * 0.5);
+  const gsWrap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.81, 2.4, 0.81),
+    new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.5 })
+  );
+  gsWrap.position.set(p1X, 1.75, 1.4);
+  bGroup.add(gsWrap);
+
+  const gsFrontLogo = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.26), gStoreMat);
+  gsFrontLogo.position.set(p1X, 1.85, 1.4 + 0.415);
+  bGroup.add(gsFrontLogo);
+
+  const gSign = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.36, 0.14, 24),
+    new THREE.MeshStandardMaterial({ color: 0x104394, roughness: 0.4 })
+  );
+  gSign.rotation.z = Math.PI / 2;
+  gSign.position.set(p1X - p0Sign * 0.55, 2.65, 1.4);
+  bGroup.add(gSign);
+
+  for (const sSide of [-1, 1]) {
+    const gSignFace = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.22), gStoreMat);
+    gSignFace.rotation.y = sSide > 0 ? Math.PI / 2 : -Math.PI / 2;
+    gSignFace.position.set(p1X - p0Sign * 0.55 + sSide * 0.075, 2.65, 1.4);
+    bGroup.add(gSignFace);
+  }
+
+  return bGroup;
+}
+
+function createGStore(p0, p2, whiteTileWallMat, steelDoorMat) {
+  const gGroup = new THREE.Group();
+  const midX = (p0.outer.x + p2.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p2.outer.z) * 0.5;
+  const span = Math.hypot(p2.outer.x - p0.outer.x, p2.outer.z - p0.outer.z);
+  const outNx = (p0.outNormal.x + p2.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p2.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  gGroup.position.set(midX + nx * 1.4, 0, midZ + nz * 1.4);
+  gGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  const storeMat = new THREE.MeshStandardMaterial({ color: 0x16243d, roughness: 0.55 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    roughness: 0.15,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.32,
+  });
+
+  // Plain off-white wall + continuous blue horizontal band + folding tables + utility cabinet (matching Photo a2a9c8a7)
+  const offWhiteMat = new THREE.MeshStandardMaterial({ color: 0xdeddd8, roughness: 0.78 });
+  const blueBandMat = new THREE.MeshStandardMaterial({ color: 0x104394, roughness: 0.55 });
+  const wallZ = -0.8; // aligns flush with bay 16 (2.2m outward)
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(span + 0.3, 4.5, 0.24), offWhiteMat);
+  backWall.position.set(0, 2.25, wallZ);
+  gGroup.add(backWall);
+
+  const blueBand = new THREE.Mesh(new THREE.BoxGeometry(span + 0.32, 0.72, 0.26), blueBandMat);
+  blueBand.position.set(0, 2.52, wallZ + 0.01);
+  gGroup.add(blueBand);
+
+  // Two grey folding tables & white utility cabinet along the wall
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 0.74), tableMat);
+  tableTop.position.set(-span * 0.12, 0.74, wallZ + 0.55);
+  gGroup.add(tableTop);
+  for (const lx of [-1.0, 1.0]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.64), legMat);
+    leg.position.set(-span * 0.12 + lx, 0.37, wallZ + 0.55);
+    gGroup.add(leg);
+  }
+
+  const utilBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.85, 1.05, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.55 })
+  );
+  utilBox.position.set(span * 0.24, 0.525, wallZ + 0.35);
+  gGroup.add(utilBox);
+
+  return gGroup;
+}
+
+function createRecessedGateBay(p0, p1, mats) {
+  const gateGroup = new THREE.Group();
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  // Position origin at outer pillar midpoint, facing inward (-nx, -nz)
+  gateGroup.position.set(midX, 0, midZ);
+  gateGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  const depth = 5.8; // extends 5.8m outward
+  // Side tiled walls enclosing the recessed gate alcove (0 .. -5.8m along local Z)
+  for (const sideSign of [-1, 1]) {
+    const sideX = sideSign * (bayLen * 0.5);
+    const sideH = sideSign < 0 ? 5.8 : 4.5;
+    const sWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, sideH, depth), mats.whiteTileWallMat);
+    sWall.position.set(sideX, sideH * 0.5, -depth * 0.5);
+    gateGroup.add(sWall);
+
+    for (const sy of [2.1, 3.25]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, depth), mats.stripeMat);
+      stripe.position.set(sideX, sy, -depth * 0.5);
+      gateGroup.add(stripe);
+    }
+  }
+
+  // Ceiling soffit covering the recessed alcove (z = -2.2 .. -5.8m, y = 3.75m)
+  const soffit = new THREE.Mesh(
+    new THREE.BoxGeometry(bayLen + 0.3, 0.22, depth - 2.0),
+    mats.materials.concreteMat
+  );
+  soffit.position.set(0, 3.86, -(2.0 + (depth - 2.0) * 0.5));
+  gateGroup.add(soffit);
+
+  // Fubon blue header beam at the outer end (replaces yellow fascia in Photo 83475fd8)
+  const fubonBlueMat = new THREE.MeshStandardMaterial({ color: 0x16346e, roughness: 0.5 });
+  const header = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.2, 0.92, 0.32), fubonBlueMat);
+  header.position.set(0, 3.31, -depth);
+  gateGroup.add(header);
+
+  // Twin horizontal fluorescent tubes mounted on the front of the blue header
+  for (const lx of [-bayLen * 0.24, bayLen * 0.24]) {
+    const tube = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.08, 0.08),
+      mats.materials.lightStripMat
+    );
+    tube.position.set(lx, 3.28, -depth + 0.19);
+    gateGroup.add(tube);
+  }
+
+  // Semi-transparent horizontal-slat metallic roll-up grille across the outer opening
+  const shCanvas = document.createElement('canvas');
+  shCanvas.width = 256;
+  shCanvas.height = 512;
+  const shCtx = shCanvas.getContext('2d');
+  shCtx.clearRect(0, 0, 256, 512);
+  for (let y = 0; y < 512; y += 12) {
+    shCtx.fillStyle = 'rgba(205, 212, 220, 0.92)';
+    shCtx.fillRect(0, y, 256, 6);
+    shCtx.fillStyle = 'rgba(130, 140, 152, 0.85)';
+    shCtx.fillRect(0, y + 6, 256, 2);
+  }
+  shCtx.fillStyle = '#5a626e';
+  for (const vx of [0, 125, 250]) {
+    shCtx.fillRect(vx, 0, 6, 512);
+  }
+  const shTex = new THREE.CanvasTexture(shCanvas);
+  shTex.wrapS = THREE.RepeatWrapping;
+  shTex.repeat.set(3, 1);
+  shTex.colorSpace = THREE.SRGBColorSpace;
+
+  const grilleMat = new THREE.MeshStandardMaterial({
+    map: shTex,
+    roughness: 0.4,
+    metalness: 0.6,
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const grille = new THREE.Mesh(new THREE.PlaneGeometry(bayLen, 2.85), grilleMat);
+  grille.position.set(0, 1.425, -depth);
+  gateGroup.add(grille);
+
+  return gateGroup;
+}
+
+function createLockerBank(p0, p1, materials) {
+  const lGroup = new THREE.Group();
+  const dx = p1.outer.x - p0.outer.x;
+  const dz = p1.outer.z - p0.outer.z;
+  const bayLen = Math.hypot(dx, dz);
+
+  const midX = (p0.outer.x + p1.outer.x) * 0.5;
+  const midZ = (p0.outer.z + p1.outer.z) * 0.5;
+  const outNx = (p0.outNormal.x + p1.outNormal.x) * 0.5;
+  const outNz = (p0.outNormal.z + p1.outNormal.z) * 0.5;
+  const nLen = Math.hypot(outNx, outNz) || 1;
+  const nx = outNx / nLen;
+  const nz = outNz / nLen;
+
+  lGroup.position.set(midX + nx * 2.2, 0, midZ + nz * 2.2);
+  lGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+
+  // Off-white upper wall + deep navy backing wall (y = 0 .. 2.65m)
+  const offWhiteMat = new THREE.MeshStandardMaterial({ color: 0xdeddd8, roughness: 0.78 });
+  const navyWallMat = new THREE.MeshStandardMaterial({ color: 0x133066, roughness: 0.55 });
+
+  const wallUpper = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.6, 2.0, 0.28), offWhiteMat);
+  wallUpper.position.set(0, 3.65, -0.14);
+  lGroup.add(wallUpper);
+
+  const wallLower = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.6, 2.65, 0.28), navyWallMat);
+  wallLower.position.set(0, 1.325, -0.14);
+  lGroup.add(wallLower);
+
+  // Procedural sky-blue Fubon Guardians coin-operated locker front texture (Photo b76c2e51)
+  const lkCanvas = document.createElement('canvas');
+  lkCanvas.width = 1024;
+  lkCanvas.height = 512;
+  const ctx = lkCanvas.getContext('2d');
+  ctx.fillStyle = '#2596e8';
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // 8 columns x 3 rows of locker doors
+  const cols = 8;
+  const rows = 3;
+  const colW = 1024 / cols;
+  const rowH = 390 / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * colW;
+      const y = r * rowH;
+      if (c === 4 && r === 1) {
+        // Central touchscreen kiosk panel
+        ctx.fillStyle = '#1e78c8';
+        ctx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + 24, y + 22, colW - 48, rowH - 52);
+      } else {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#4cb5f5' : '#35a2ec';
+        ctx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+        // Subtle player silhouette/badge + green latch LED
+        ctx.fillStyle = 'rgba(15, 42, 92, 0.28)';
+        ctx.beginPath();
+        ctx.arc(x + colW * 0.5, y + rowH * 0.45, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(x + colW - 14, y + rowH * 0.5 - 5, 6, 10);
+      }
+      ctx.strokeStyle = '#0f3b7a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 2, y + 2, colW - 4, rowH - 4);
+    }
+  }
+
+  // Deep blue bottom plinth with "FUBON GUARDIANS"
+  ctx.fillStyle = '#103c85';
+  ctx.fillRect(0, 392, 1024, 120);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 74px "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('FUBON GUARDIANS', 512, 476);
+
+  const lkTex = new THREE.CanvasTexture(lkCanvas);
+  lkTex.colorSpace = THREE.SRGBColorSpace;
+
+  const lockerW = Math.min(4.5, bayLen * 0.84);
+  const lockerH = 1.98;
+  const lockerD = 0.56;
+  const lockerBody = new THREE.Mesh(
+    new THREE.BoxGeometry(lockerW, lockerH, lockerD),
+    new THREE.MeshStandardMaterial({ color: 0x155799, roughness: 0.45 })
+  );
+  lockerBody.position.set(0, lockerH * 0.5, lockerD * 0.5);
+  lGroup.add(lockerBody);
+
+  const lockerFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(lockerW - 0.04, lockerH - 0.04),
+    new THREE.MeshStandardMaterial({ map: lkTex, roughness: 0.4 })
+  );
+  lockerFront.position.set(0, lockerH * 0.5, lockerD + 0.01);
+  lGroup.add(lockerFront);
+
+  return lGroup;
+}
+
+function createSmallTileWallTexture(baseHex) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.lineWidth = 1;
+  for (let p = 0; p < size; p += 16) {
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(size, p);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  return tex;
+}
