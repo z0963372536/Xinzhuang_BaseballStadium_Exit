@@ -208,32 +208,15 @@ async function init() {
     },
   });
 
-  const modeABtn = document.getElementById('modeABtn');
-  const modeCBtn = document.getElementById('modeCBtn');
-  const syncModeButtons = (mode) => {
-    currentMode = mode;
-    modeABtn?.classList.toggle('active', mode === 'single');
-    modeCBtn?.classList.toggle('active', mode === 'random_elevator');
-  };
-  const applyMode = (mode) => {
-    syncModeButtons(mode);
-    gameLoop.setMode(mode);
-  };
-  modeABtn?.addEventListener('click', () => applyMode('single'));
-  modeCBtn?.addEventListener('click', () => applyMode('both'));
   document.getElementById('panelModeABtn')?.addEventListener('click', () => {
-    syncModeButtons('single');
+    currentMode = 'single';
     gameLoop.chooseIntroMode('single');
   });
   document.getElementById('panelModeCBtn')?.addEventListener('click', () => {
-    syncModeButtons('both');
+    currentMode = 'both';
     gameLoop.chooseIntroMode('both');
   });
-  document.getElementById('skipIntroBtn')?.addEventListener('click', () => gameLoop.skipIntro());
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'both' : 'single');
-  });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
