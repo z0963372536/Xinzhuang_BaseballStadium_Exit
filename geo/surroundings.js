@@ -104,6 +104,20 @@ export function buildSurroundings(scene) {
     box.getSize(size);
     box.getCenter(center);
     const scale = size.y > 0.001 ? targetHeight / size.y : 1;
+
+    // Darken daytime GLB leaf/bark albedo & environment reflection for nighttime park realism
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if (m.color) m.color.multiplyScalar(0.3);
+        if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.22;
+        if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.88);
+        m.needsUpdate = true;
+      }
+    });
+
     const wrapper = new THREE.Group();
     root.scale.multiplyScalar(scale);
     root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
