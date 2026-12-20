@@ -38,9 +38,8 @@
 
 | 檔案名稱 | 用途 | 引用位置 |
 | --- | --- | --- |
-| `blue-power.jpg` | 服務台後方藍牆主視覺與外野大螢幕異變圖 | `geo/booths.js`、`game/loop.js` |
+| `blue-power.jpg` | 大入口鐵門側藍牆主視覺與外野大螢幕異變圖 | `geo/booths.js`、`game/loop.js` |
 | `fa_ccby_fubon.jpg` | 外野大螢幕異變隨機圖片（Fubon Angels，CC-BY） | `game/loop.js` |
-| `guardians-banner.jpg` | 本壘後方主題壁畫橫幅 | `geo/booths.js` |
 | `g-shield.jpg` | 商店牆面盾牌標誌貼圖 | `geo/booths.js` |
 | `g-store.png` | 商店招牌 / 標誌貼圖 | `geo/booths.js` |
 | `g-logo-white.png` | 球場草皮 / 場內白色隊徽 | `geo/infield.js` |

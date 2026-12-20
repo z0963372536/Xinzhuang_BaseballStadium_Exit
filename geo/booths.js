@@ -900,7 +900,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     entGroup.add(sideWall);
 
     if (isLeft) {
-      const muralTex = new THREE.TextureLoader().load('/assets/guardians-banner.jpg');
+      const muralTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
       muralTex.colorSpace = THREE.SRGBColorSpace;
       const mural = new THREE.Mesh(
         new THREE.PlaneGeometry(sideWallLen - 0.2, 3.2),
@@ -909,21 +909,6 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
       mural.position.set(swMidX + Math.cos(swAngle) * 0.16, 1.75, swMidZ - Math.sin(swAngle) * 0.16);
       mural.rotation.y = swAngle + Math.PI / 2;
       entGroup.add(mural);
-
-      // Blue Power key visual on the Info-Desk-facing side of the blue wall (black table box removed)
-      const bpWallTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
-      bpWallTex.colorSpace = THREE.SRGBColorSpace;
-      const bpWallMural = new THREE.Mesh(
-        new THREE.PlaneGeometry(sideWallLen - 0.3, 2.6),
-        new THREE.MeshStandardMaterial({ map: bpWallTex, roughness: 0.45 })
-      );
-      bpWallMural.position.set(
-        swMidX - Math.cos(swAngle) * 0.16,
-        2.15,
-        swMidZ + Math.sin(swAngle) * 0.16
-      );
-      bpWallMural.rotation.y = swAngle - Math.PI / 2;
-      entGroup.add(bpWallMural);
     }
   }
 
