@@ -187,7 +187,8 @@ export function buildConcourse(scene, materials) {
 
     // Fluorescent light fixtures mounted along BOTH sides of the concrete cross-beam (post-game duty lights every 3rd beam)
     const isSolidBay = i >= 9 && i <= 19;
-    const isDutyLightOn = i % 3 === 0 || i === 14 || i === 15;
+    // Sparse after-hours duty lights: Home Plate (14, 15), mid-wings (7, 22), and outfield ends (0, 29)
+    const isDutyLightOn = i === 0 || i === 7 || i === 14 || i === 15 || i === 22 || i === 29;
     const offTubeMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.6 });
     const tubeMat = isDutyLightOn ? materials.lightStripMat : offTubeMat;
     const perpX = Math.cos(angle);
@@ -203,8 +204,8 @@ export function buildConcourse(scene, materials) {
         group.add(tube);
       }
     }
-    if (isDutyLightOn && i % 6 === 0) {
-      const poolLight = new THREE.PointLight(0xf0f4fa, 1.8, 13, 1.7);
+    if (i === 0 || i === 7 || i === 14 || i === 22 || i === 29) {
+      const poolLight = new THREE.PointLight(0xf0f4fa, 1.5, 11, 1.7);
       poolLight.position.set(mid.x, ceilingHeight - 0.35, mid.z);
       group.add(poolLight);
     }
