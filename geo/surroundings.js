@@ -53,18 +53,18 @@ export function buildSurroundings(scene) {
   const crownGeo = new THREE.DodecahedronGeometry(2.5, 1);
 
   const treeCoords = [
-    // Along 1B lakeside shore outside B7-B11 railings
-    [88, -42, 1.1],
-    [92, -56, 1.25],
-    [94, -72, 1.05],
-    [96, -88, 1.2],
-    [98, -104, 1.15],
-    [96, -120, 1.1],
-    [114, -136, 1.25],
-    [136, -130, 1.15],
-    [152, -108, 1.2],
-    [156, -78, 1.25],
-    [146, -46, 1.1],
+    // Along 1B lakeside shore outside B7-B11 railings (strictly on dry land outside lake x=88..136)
+    [82, -40, 1.1],
+    [81, -56, 1.25],
+    [82, -72, 1.05],
+    [84, -90, 1.2],
+    [94, -106, 1.15],
+    [108, -112, 1.1],
+    [122, -128, 1.25],
+    [142, -124, 1.15],
+    [152, -104, 1.2],
+    [154, -76, 1.25],
+    [146, -44, 1.1],
     // Behind outfield scoreboards (z < -195)
     [48, -196, 1.3],
     [18, -202, 1.2],
@@ -158,12 +158,12 @@ export function buildSurroundings(scene) {
     () => {}
   );
 
-  // 3b. Weeping willows (Pasha) along the Scenic Lake shore (Photo 1433c393)
+  // 3b. Weeping willows (Pasha) along the dry Scenic Lake shoreline (Photo 1433c393)
   const willowCoords = [
-    [91, -28, 1.0],
-    [93, -64, 1.1],
-    [122, -88, 1.05],
-    [134, -44, 0.95],
+    [84, -28, 1.0],
+    [83, -64, 1.1],
+    [118, -100, 1.05],
+    [140, -44, 0.95],
   ];
   gltfLoader.load(
     '/assets/weeping_willow_ccby_Pasha.glb',
@@ -221,10 +221,10 @@ export function buildSurroundings(scene) {
     roughness: 0.3,
   });
   const lampCoords = [
-    [90, -24],
-    [92, -48],
-    [96, -72],
-    [114, -90],
+    [85, -24],
+    [83, -46],
+    [84, -72],
+    [94, -96],
   ];
   for (const [lx, lz] of lampCoords) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.5, 8), lampPostMat);
