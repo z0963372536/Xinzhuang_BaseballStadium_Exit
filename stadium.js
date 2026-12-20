@@ -70,8 +70,9 @@ async function init() {
     scene.add(skyDome);
   });
 
-  // Environment reflection probe
+  // Environment reflection probe (kept low so unlit corridor stretches stay genuinely dark)
   scene.environment = createProceduralProbe(renderer);
+  scene.environmentIntensity = 0.25;
 
   const camera = new THREE.PerspectiveCamera(
     68,
@@ -98,7 +99,7 @@ async function init() {
   scene.add(sunLight);
 
   // Subtle blue stadium accent light near home plate
-  const accentLight = new THREE.PointLight(0x4f94ff, 1.4, 14);
+  const accentLight = new THREE.PointLight(0x4f94ff, 0.6, 12);
   accentLight.position.set(0, 3.8, -3.5);
   scene.add(accentLight);
 
@@ -141,7 +142,7 @@ async function init() {
       roughnessMap: floorTex.roughnessMap,
       roughness: 0.72,
       metalness: 0.08,
-      envMapIntensity: 1.25,
+      envMapIntensity: 0.6,
     }),
     darkStripMat: new THREE.MeshStandardMaterial({
       map: darkStripTex.map,
