@@ -48,13 +48,14 @@ async function init() {
   scene.background = new THREE.Color(0x020308); // Deep new-moon night sky
   scene.fog = new THREE.FogExp2(0x020308, 0.0085);
 
-  // Tile the moonless starry sky onto a large sky dome with MirroredRepeatWrapping
-  // so stars stay crisp and small instead of stretching 1 texture across 360 degrees
+  // Tile the moonless starry sky onto a large sky dome with RepeatWrapping (no mirror symmetry)
+  // and 3x2 tiling (120 deg per tile > camera FOV) so stars stay crisp without visible repetition
   new THREE.TextureLoader().load('/assets/night-sky-new-moon.jpg', (skyTex) => {
     skyTex.colorSpace = THREE.SRGBColorSpace;
-    skyTex.wrapS = THREE.MirroredRepeatWrapping;
-    skyTex.wrapT = THREE.MirroredRepeatWrapping;
-    skyTex.repeat.set(4, 2);
+    skyTex.wrapS = THREE.RepeatWrapping;
+    skyTex.wrapT = THREE.RepeatWrapping;
+    skyTex.repeat.set(3, 2);
+    skyTex.offset.set(0.23, 0.12);
     const skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(340, 48, 24),
       new THREE.MeshBasicMaterial({
@@ -65,6 +66,7 @@ async function init() {
         depthWrite: false,
       })
     );
+    skyDome.rotation.y = 0.85;
     scene.add(skyDome);
   });
 
