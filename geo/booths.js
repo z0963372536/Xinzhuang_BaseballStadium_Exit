@@ -501,19 +501,19 @@ function createRecessedShopBooth(p0, p1, mats) {
   awning.rotation.x = 0.42;
   boothGroup.add(awning);
 
-  // 6. Vertical signboard + projecting circular lightbox on the concourse-facing (+Z) side of the outer pillar
+  // 6. Vertical signboard + projecting circular lightbox mounted on the concourse-facing (+Z) side of the outer pillar (z = setback)
   const signPanel = new THREE.Mesh(
     new THREE.BoxGeometry(0.76, 2.55, 0.08),
     mats.signBlankMat
   );
-  signPanel.position.set(-bayLen * 0.5, 1.75, 0.41);
+  signPanel.position.set(-bayLen * 0.5, 1.75, setback + 0.41);
   boothGroup.add(signPanel);
 
   const shopBracket = new THREE.Mesh(
     new THREE.BoxGeometry(0.1, 0.12, 0.24),
     mats.signBlankMat
   );
-  shopBracket.position.set(-bayLen * 0.5, 2.65, 0.52);
+  shopBracket.position.set(-bayLen * 0.5, 2.65, setback + 0.52);
   boothGroup.add(shopBracket);
 
   const roundBox = new THREE.Mesh(
@@ -521,7 +521,7 @@ function createRecessedShopBooth(p0, p1, mats) {
     mats.roundLightMat
   );
   roundBox.rotation.z = Math.PI / 2;
-  roundBox.position.set(-bayLen * 0.5, 2.65, 0.76);
+  roundBox.position.set(-bayLen * 0.5, 2.65, setback + 0.76);
   boothGroup.add(roundBox);
 
   return boothGroup;
@@ -1071,10 +1071,10 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
 
   // Mounting bracket + circular cyan-blue "i" lightbox projecting into the concourse (+Z) so it's visible down the aisle
   const iBracket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.14, 0.24),
+    new THREE.BoxGeometry(0.12, 0.12, 0.2),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
   );
-  iBracket.position.set(p1X, 2.65, 1.15 + 0.5);
+  iBracket.position.set(p1X, 2.65, 1.15 + 0.46);
   infoGroup.add(iBracket);
 
   const iDiscCanvas = document.createElement('canvas');
