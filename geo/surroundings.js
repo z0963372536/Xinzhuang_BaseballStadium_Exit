@@ -7,32 +7,33 @@ import * as THREE from 'three';
  */
 export function buildSurroundings(scene) {
   const group = new THREE.Group();
-  const groundY = -5.25; // Safely below fieldY (-5.0) so it never overlaps the baseball field
+  const groundY = -6.6; // Safely below fieldY (-6.4)
   const centerZ = -95;
 
-  // 1. Wide dark park ground plane beneath and around the stadium
+  // 1. Wide dark park ground ring strictly OUTSIDE the stadium (inner hole radius = 102m)
   const parkGroundMat = new THREE.MeshStandardMaterial({
     color: 0x0f1a14,
     roughness: 0.95,
   });
-  const parkGround = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), parkGroundMat);
+  const parkGround = new THREE.Mesh(new THREE.RingGeometry(102, 320, 64), parkGroundMat);
   parkGround.rotation.x = -Math.PI / 2;
   parkGround.position.set(0, groundY, centerZ);
   parkGround.receiveShadow = true;
   group.add(parkGround);
 
-  // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 88 .. 152, z = -30 .. -135)
+  // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 92 .. 156, z = -32 .. -134)
+  //    Note: Shape 2D +Y maps to -Z after rotation.x = -PI/2
   const lakeMat = new THREE.MeshStandardMaterial({
     color: 0x08161b,
     roughness: 0.14,
     metalness: 0.72,
   });
   const lakeShape = new THREE.Shape();
-  lakeShape.moveTo(92, -32);
-  lakeShape.bezierCurveTo(112, -26, 142, -38, 152, -62);
-  lakeShape.bezierCurveTo(160, -88, 148, -122, 122, -134);
-  lakeShape.bezierCurveTo(98, -142, 86, -118, 88, -88);
-  lakeShape.bezierCurveTo(90, -64, 82, -42, 92, -32);
+  lakeShape.moveTo(92, 32);
+  lakeShape.bezierCurveTo(112, 26, 142, 38, 152, 62);
+  lakeShape.bezierCurveTo(160, 88, 148, 122, 122, 134);
+  lakeShape.bezierCurveTo(98, 142, 86, 118, 88, 88);
+  lakeShape.bezierCurveTo(90, 64, 82, 42, 92, 32);
 
   const lakeGeo = new THREE.ShapeGeometry(lakeShape, 24);
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
