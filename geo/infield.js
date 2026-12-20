@@ -695,6 +695,30 @@ export function buildInfield(scene, materials) {
         }
       }
     }
+
+    // Solid curved concrete enclosure closing the underside, rear, and ends of each outfield bleacher (Photo f9f301b4)
+    const rearRad = 106.4;
+    const topH = 3.8 + (outTiers - 1) * 0.48; // 7.16m above fieldY
+    const underWallMat = new THREE.MeshStandardMaterial({ color: 0x3b414a, roughness: 0.9 });
+    for (let s = 0; s < segs; s++) {
+      const a0 = aStart + (s / segs) * (aEnd - aStart);
+      const a1 = aStart + ((s + 1) / segs) * (aEnd - aStart);
+      const aMid = (a0 + a1) * 0.5;
+      const chordW = rearRad * (a1 - a0) + 0.35;
+      const rearWall = new THREE.Mesh(new THREE.BoxGeometry(chordW, topH, 0.5), underWallMat);
+      rearWall.position.set(Math.sin(aMid) * rearRad, fieldY + topH * 0.5, homeZ - Math.cos(aMid) * rearRad);
+      rearWall.rotation.y = -aMid;
+      group.add(rearWall);
+    }
+    // End-cap triangular/stepped side walls closing the hollow sides under the bleachers
+    for (const endA of [aStart, aEnd]) {
+      const capRadMid = (97.8 + rearRad) * 0.5;
+      const capDepth = rearRad - 97.8;
+      const capWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, topH, capDepth), underWallMat);
+      capWall.position.set(Math.sin(endA) * capRadMid, fieldY + topH * 0.5, homeZ - Math.cos(endA) * capRadMid);
+      capWall.rotation.y = -endA;
+      group.add(capWall);
+    }
   }
 
   // 6. Open-air Rain Terrace (淋雨區) + Wire Fence + Outward-Curving Skybridge (Photo fecea91a)
