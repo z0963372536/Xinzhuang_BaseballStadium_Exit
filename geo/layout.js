@@ -127,21 +127,32 @@ export function clampToConcourse(x, z) {
     }
   }
 
-  // Open up the entire Home-Plate Grand Entrance lobby (bays 13, 14, 15) up to 0.6m in front of the shutters & elevator wall
+  // Open up the Home-Plate Grand Entrance lobby (bays 13, 14, 15) while keeping 0.72m clearance
+  // from the left blue mural wall (p13 side), right gray wall (p16 side), and 0.85m from shutters
+  const lobbyDepth = 4.15;
   for (const bayIdx of [13, 14, 15]) {
     const p0 = PILLAR_PAIRS[bayIdx];
     const p1 = PILLAR_PAIRS[bayIdx + 1];
-    const a = lerpPt(p0.inner, p0.outer, 0.82);
-    const b = lerpPt(p1.inner, p1.outer, 0.82);
-    const lobbyDepth = 4.4;
-    const c = {
-      x: p1.outer.x + p1.outNormal.x * lobbyDepth,
-      z: p1.outer.z + p1.outNormal.z * lobbyDepth,
-    };
-    const d = {
+    const baySpan = Math.hypot(p1.outer.x - p0.outer.x, p1.outer.z - p0.outer.z);
+    const t0 = bayIdx === 13 ? 0.75 / baySpan : 0;
+    const t1 = bayIdx === 15 ? 1 - 0.75 / baySpan : 1;
+
+    const in0 = lerpPt(p0.inner, p0.outer, 0.82);
+    const in1 = lerpPt(p1.inner, p1.outer, 0.82);
+    const out0 = {
       x: p0.outer.x + p0.outNormal.x * lobbyDepth,
       z: p0.outer.z + p0.outNormal.z * lobbyDepth,
     };
+    const out1 = {
+      x: p1.outer.x + p1.outNormal.x * lobbyDepth,
+      z: p1.outer.z + p1.outNormal.z * lobbyDepth,
+    };
+
+    const a = lerpPt(in0, in1, t0);
+    const b = lerpPt(in0, in1, t1);
+    const c = lerpPt(out0, out1, t1);
+    const d = lerpPt(out0, out1, t0);
+
     const pt = closestPointInQuad(x, z, a, b, c, d);
     const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
     if (dSq < bestDistSq) {
@@ -153,8 +164,8 @@ export function clampToConcourse(x, z) {
 
   // Also allow walking straight into the recessed Home-Plate Elevator cab doorway
   {
-    const ea = { x: -0.52, z: -8.2 };
-    const eb = { x: 0.52, z: -8.2 };
+    const ea = { x: -0.52, z: -8.4 };
+    const eb = { x: 0.52, z: -8.4 };
     const ec = { x: 0.52, z: -5.85 };
     const ed = { x: -0.52, z: -5.85 };
     const pt = closestPointInQuad(x, z, ea, eb, ec, ed);
@@ -163,6 +174,24 @@ export function clampToConcourse(x, z) {
       bestDistSq = dSq;
       bestX = pt.x;
       bestZ = pt.z;
+    }
+  }
+
+  // Solid collision for the two Guardians-wrapped outer pillars standing inside the open lobby (左1 & 右1)
+  const pillarRadius = 0.74;
+  for (const idx of [14, 15]) {
+    const px = PILLAR_PAIRS[idx].outer.x;
+    const pz = PILLAR_PAIRS[idx].outer.z;
+    const dx = bestX - px;
+    const dz = bestZ - pz;
+    const dist = Math.hypot(dx, dz);
+    if (dist < pillarRadius) {
+      if (dist > 1e-4) {
+        bestX = px + (dx / dist) * pillarRadius;
+        bestZ = pz + (dz / dist) * pillarRadius;
+      } else {
+        bestZ = pz - pillarRadius;
+      }
     }
   }
 
