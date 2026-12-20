@@ -15,11 +15,11 @@ export function buildConcourse(scene, materials) {
   const ceilMat = new THREE.MeshStandardMaterial({
     map: materials.ceilingPaintTex || null,
     color: materials.ceilingPaintTex ? 0xffffff : 0xcdcbc2,
-    roughness: 0.42,
-    metalness: 0.05,
+    roughness: 0.34,
+    metalness: 0.06,
     emissiveMap: materials.ceilingPaintTex || null,
-    emissive: new THREE.Color(0xd8d6ce),
-    emissiveIntensity: 0.14,
+    emissive: new THREE.Color(0xc8d0dc),
+    emissiveIntensity: 0.16,
     side: THREE.DoubleSide,
   });
 
@@ -186,7 +186,7 @@ export function buildConcourse(scene, materials) {
       }
     }
     if (isDutyLightOn && i % 6 === 0) {
-      const poolLight = new THREE.PointLight(0xffe9c8, 1.8, 13, 1.7);
+      const poolLight = new THREE.PointLight(0xf0f4fa, 1.8, 13, 1.7);
       poolLight.position.set(mid.x, ceilingHeight - 0.35, mid.z);
       group.add(poolLight);
     }
