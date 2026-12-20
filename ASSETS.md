@@ -9,6 +9,7 @@
 | 檔案名稱 | 用途 | 作者 / 授權 | 引用位置 |
 | --- | --- | --- | --- |
 | `trash_can-ccby_YuryMisiyuk.glb` | 柱旁垃圾桶 | YuryMisiyuk（CC-BY） | `geo/pillars.js` |
+| `fire_extinguisher_ccby_azzajess.glb` | 洗手間牆旁滅火器 | azzajess（CC-BY） | `geo/stairs.js` |
 | `broadleaf tree_ccby_Sereib.glb` | 球場周邊闊葉樹 | Sereib（CC-BY） | `geo/surroundings.js` |
 | `weeping_willow_ccby_Pasha.glb` | 景觀湖畔垂柳 | Pasha（CC-BY） | `geo/surroundings.js` |
 | `plant_series__palm_tree_ccby_UPWARD.glb` | 球場周邊棕櫚樹 | UPWARD（CC-BY） | `geo/surroundings.js` |

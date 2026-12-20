@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
 import { createOverheadSignTexture } from '../posters.js';
 
@@ -61,7 +62,7 @@ export function buildStairs(scene, materials) {
   // Continuous Restroom & Behind-Staircase Facade Walls (Right 8-11 [22,23,24] & Left 8-11 [6,5,4], Photo b61f7f7a)
   const tileWallMat = new THREE.MeshStandardMaterial({ color: 0xd4d6d2, roughness: 0.72 });
   const ventMat = new THREE.MeshStandardMaterial({ color: 0xaeb2aa, roughness: 0.65 });
-  const extinguisherMat = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.35, metalness: 0.25 });
+  const extPlacements = [];
   const soffitTealMat = new THREE.MeshStandardMaterial({ color: 0x3b8b88, roughness: 0.65 });
 
   // Vertical wood-slat texture
@@ -215,9 +216,7 @@ export function buildStairs(scene, materials) {
       backGroup.add(vent);
 
       for (const fzOff of [solidZ + dirSign * (solidW * 0.22), solidZ + dirSign * (solidW * 0.28)]) {
-        const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.52, 10), extinguisherMat);
-        ext.position.set(frontOff + 0.18, 0.28, fzOff);
-        backGroup.add(ext);
+        extPlacements.push({ parent: backGroup, x: frontOff + 0.18, y: 0, z: fzOff });
       }
 
       // Partition stub + semi-circular Women's (♀) / Men's (♂) restroom sign
@@ -235,6 +234,37 @@ export function buildStairs(scene, materials) {
     }
 
     group.add(backGroup);
+  }
+
+  // Load CC-BY fire extinguisher model (azzajess) and place at restroom wall pairs
+  if (extPlacements.length > 0) {
+    new GLTFLoader().load(
+      '/assets/fire_extinguisher_ccby_azzajess.glb',
+      (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const scale = size.y > 0.001 ? 0.58 / size.y : 1;
+
+        const proto = new THREE.Group();
+        root.scale.multiplyScalar(scale);
+        root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+        proto.add(root);
+
+        for (const loc of extPlacements) {
+          const ext = proto.clone();
+          ext.position.set(loc.x, loc.y, loc.z);
+          ext.rotation.y = Math.PI * 0.5;
+          loc.parent.add(ext);
+        }
+      },
+      undefined,
+      () => {}
+    );
   }
 
   scene.add(group);
