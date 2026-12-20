@@ -483,7 +483,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             choseForward ? `進入第 ${state.inning} 局（無異變）` : `成功發現異變折返！進入第 ${state.inning} 局`
           );
           setupRound(false);
-          if (!choseForward) playElevatorDing();
+          playElevatorDing();
         }
       } else {
         state.mistakes += 1;
@@ -493,7 +493,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           true
         );
         setupRound(false);
-        if (!choseForward) playElevatorDing();
+        playElevatorDing();
       }
 
       setTimeout(() => {
