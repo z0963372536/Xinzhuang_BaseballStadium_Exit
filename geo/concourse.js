@@ -217,6 +217,7 @@ export function buildConcourse(scene, materials) {
       0.85,
       1.5
     );
+    poolLight.visible = isDutyLightOn;
     poolLight.position.set(mid.x, ceilingHeight - 0.15, mid.z);
     poolLight.target.position.set(mid.x, 0, mid.z);
     group.add(poolLight);
@@ -378,6 +379,7 @@ export function buildConcourse(scene, materials) {
     for (const entry of corridorBeamLights) {
       if (entry.isFixedOn) continue;
       entry.spot.intensity = 0;
+      entry.spot.visible = false;
       for (const t of entry.tubes) t.material = offTubeMat;
       if (entry.index >= 1 && entry.index <= 12) leftPool.push(entry);
       else if (entry.index >= 17 && entry.index <= 28) rightPool.push(entry);
@@ -391,6 +393,7 @@ export function buildConcourse(scene, materials) {
       return copy.slice(0, count);
     };
     for (const chosen of [...pickRandom(leftPool, 3), ...pickRandom(rightPool, 3)]) {
+      chosen.spot.visible = true;
       chosen.spot.intensity = 10;
       for (const t of chosen.tubes) t.material = materials.lightStripMat;
     }
