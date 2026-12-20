@@ -623,8 +623,8 @@ export function buildInfield(scene, materials) {
 
     // Upper VIP / Press Box facade behind home plate & inner wings (i = 9..19)
     if (i >= 9 && i <= 19) {
-      const vipWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.6, len + 0.1), vipWallMat);
-      vipWall.position.set(midX - nx * 1.2, 6.8, midZ - nz * 1.2);
+      const vipWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.56, len + 0.1), vipWallMat);
+      vipWall.position.set(midX - nx * 1.2, 6.82, midZ - nz * 1.2);
       vipWall.rotation.y = edgeAngle;
       group.add(vipWall);
 
