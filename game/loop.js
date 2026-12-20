@@ -464,7 +464,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       elevatorDoors.right.position.x = elevatorDoors.midX + 0.355;
     }
     if (!keepView) {
-      player.teleport(0.0, -6.2, 0.0, -0.04);
+      // Match post-mode-selection spawn inside the elevator cab looking up at the LED marquee
+      player.teleport(0.0, -6.05, 0.0, 0.74);
     }
     updateHud();
   }
@@ -480,8 +481,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       (state.anomalyScope === 'center' || state.anomalyScope === exitSide);
 
     const correct = choseForward ? !anomalyAppliesToSide : anomalyAppliesToSide;
-    const fadeDelay = choseForward ? 360 : 820; // Let elevator doors close after player steps inside cab
-    if (!choseForward) {
+    const fadeDelay = choseForward ? 1500 : 1200; // Wait for fade-out + elevator running sound before ding
+    if (choseForward) {
+      setTimeout(() => {
+        if (state.transitioning && !state.finished) nightAmbience.playElevatorMove();
+      }, 280);
+    } else {
       nightAmbience.playElevatorMove();
     }
     if (ui.fadeEl) {
@@ -529,7 +534,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             player.setFrozen(false);
           }
         }, 750);
-      }, 280);
+      }, 380);
     }, fadeDelay);
   }
 

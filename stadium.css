@@ -220,11 +220,11 @@ body {
   opacity: 0;
   pointer-events: none;
   z-index: 15;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.6s ease;
 }
 
 #transitionFade.active {
-  opacity: 0.92;
+  opacity: 1;
 }
 
 #transitionFade.fail {
