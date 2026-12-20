@@ -183,7 +183,18 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root);
+      const box = new THREE.Box3();
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.frustumCulled = false;
+          if (/Accesorios/i.test(obj.name)) {
+            obj.visible = false;
+          } else {
+            box.expandByObject(obj);
+          }
+        }
+      });
+      if (box.isEmpty()) box.setFromObject(root);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
       box.getSize(size);
