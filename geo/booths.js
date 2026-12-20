@@ -308,10 +308,19 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   fascia.position.set(bodyCenter, 2.32, d * 0.5 + 0.12);
   kGroup.add(fascia);
 
-  // Circular glowing lightbox on the stair-side corner of the awning (Photo d8d2763b)
-  const roundSign = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 24), mats.roundLightMat);
-  roundSign.rotation.x = Math.PI / 2;
-  roundSign.position.set(sMeet - topSign * 0.15, 2.25, d * 0.5 + 0.16);
+  // Circular glowing lightbox mounted on the closest outer pillar (z = +1.05), projecting into concourse (+Z)
+  const nearPillarX = topSign * (baySpan * 0.5);
+  const nearPillarZ = 1.05;
+  const kioskBracket = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.12, 0.22),
+    mats.blackSteelMat
+  );
+  kioskBracket.position.set(nearPillarX, 2.45, nearPillarZ + 0.48);
+  kGroup.add(kioskBracket);
+
+  const roundSign = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24), mats.roundLightMat);
+  roundSign.rotation.z = Math.PI / 2;
+  roundSign.position.set(nearPillarX, 2.45, nearPillarZ + 0.78);
   kGroup.add(roundSign);
 
   return kGroup;
