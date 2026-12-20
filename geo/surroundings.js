@@ -21,7 +21,7 @@ export function buildSurroundings(scene) {
   parkGround.receiveShadow = true;
   group.add(parkGround);
 
-  // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 92 .. 156, z = -32 .. -134)
+  // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 88 .. 136, z = -14 .. -92)
   //    Note: Shape 2D +Y maps to -Z after rotation.x = -PI/2
   const lakeMat = new THREE.MeshStandardMaterial({
     color: 0x08161b,
@@ -29,11 +29,11 @@ export function buildSurroundings(scene) {
     metalness: 0.72,
   });
   const lakeShape = new THREE.Shape();
-  lakeShape.moveTo(92, 32);
-  lakeShape.bezierCurveTo(112, 26, 142, 38, 152, 62);
-  lakeShape.bezierCurveTo(160, 88, 148, 122, 122, 134);
-  lakeShape.bezierCurveTo(98, 142, 86, 118, 88, 88);
-  lakeShape.bezierCurveTo(90, 64, 82, 42, 92, 32);
+  lakeShape.moveTo(90, 14);
+  lakeShape.bezierCurveTo(108, 10, 132, 22, 136, 46);
+  lakeShape.bezierCurveTo(140, 72, 128, 94, 108, 96);
+  lakeShape.bezierCurveTo(92, 98, 86, 76, 88, 52);
+  lakeShape.bezierCurveTo(90, 32, 82, 20, 90, 14);
 
   const lakeGeo = new THREE.ShapeGeometry(lakeShape, 24);
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
@@ -100,10 +100,10 @@ export function buildSurroundings(scene) {
     roughness: 0.3,
   });
   const lampCoords = [
-    [90, -48],
-    [94, -76],
-    [98, -106],
-    [116, -132],
+    [90, -24],
+    [92, -48],
+    [96, -72],
+    [114, -90],
   ];
   for (const [lx, lz] of lampCoords) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.5, 8), lampPostMat);
@@ -123,9 +123,9 @@ export function buildSurroundings(scene) {
     group.add(glow);
   }
 
-  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 景觀樓) at the far plaza beyond the Scenic Lake (Photo eec45273)
+  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 景觀樓) on the central park avenue east of the Scenic Lake (Photo e492f078)
   const towerGroup = new THREE.Group();
-  towerGroup.position.set(148, groundY, -126);
+  towerGroup.position.set(152, groundY, -52);
 
   const towerBodyMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.85 });
   const towerRoofMat = new THREE.MeshStandardMaterial({ color: 0x16382d, roughness: 0.65 });
@@ -167,11 +167,11 @@ export function buildSurroundings(scene) {
   }
   group.add(towerGroup);
 
-  // 5b. Xinzhuang Civil Sports Center (新莊國民運動中心) behind B1-B4 / Home-Plate plaza,
-  //     with its skywalk ramp sloping down toward the Scenic Lake (Photo eec45273)
+  // 5b. Xinzhuang Civil Sports Center (新莊國民運動中心) south of the Scenic Lake (Photo e492f078)
+  //     Tall main building on the Hexing St. (-X) side, skywalk ramp sloping down toward park avenue (+X, -Z)
   const scGroup = new THREE.Group();
-  scGroup.position.set(48, groundY, 26);
-  scGroup.rotation.y = -Math.PI * 0.82;
+  scGroup.position.set(44, groundY, 26);
+  scGroup.rotation.y = Math.PI * 0.86;
 
   const scWallMat = new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.86 });
   const scGlassMat = new THREE.MeshStandardMaterial({
