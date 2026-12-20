@@ -50,7 +50,7 @@ async function init() {
 
   // Tile the moonless starry sky onto a large sky dome with RepeatWrapping (no mirror symmetry)
   // and 3x2 tiling (120 deg per tile > camera FOV) so stars stay crisp without visible repetition
-  new THREE.TextureLoader().load('/assets/night-sky-new-moon.jpg', (skyTex) => {
+  new THREE.TextureLoader().load('./assets/night-sky-new-moon.jpg', (skyTex) => {
     skyTex.colorSpace = THREE.SRGBColorSpace;
     skyTex.wrapS = THREE.RepeatWrapping;
     skyTex.wrapT = THREE.RepeatWrapping;
@@ -127,7 +127,7 @@ async function init() {
   ceilingPaintTex.colorSpace = THREE.SRGBColorSpace;
   ceilingPaintTex.repeat.set(3, 3);
 
-  const whitePaintTex = new THREE.TextureLoader().load('/assets/white-paint-tex.jpg', (tex) => {
+  const whitePaintTex = new THREE.TextureLoader().load('./assets/white-paint-tex.jpg', (tex) => {
     ceilingPaintTex.image = tex.image;
     ceilingPaintTex.needsUpdate = true;
   });

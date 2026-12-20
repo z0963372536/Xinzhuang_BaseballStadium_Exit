@@ -900,7 +900,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     entGroup.add(sideWall);
 
     if (isLeft) {
-      const muralTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
+      const muralTex = new THREE.TextureLoader().load('./assets/blue-power.jpg');
       muralTex.colorSpace = THREE.SRGBColorSpace;
       const mural = new THREE.Mesh(
         new THREE.PlaneGeometry(sideWallLen - 0.2, 3.2),
@@ -1319,7 +1319,7 @@ function createRight23Bay(p0, p1, materials) {
   bGroup.add(atmScreen);
 
   const texLoader = new THREE.TextureLoader();
-  const gShieldTex = texLoader.load('/assets/g-shield.jpg');
+  const gShieldTex = texLoader.load('./assets/g-shield.jpg');
   gShieldTex.colorSpace = THREE.SRGBColorSpace;
 
   // Key out the blue background of g-store.png so only crisp white "G STORE" lettering renders on any pillar color
@@ -1354,7 +1354,7 @@ function createRight23Bay(p0, p1, materials) {
     gStoreMat.map = t;
     gStoreMat.needsUpdate = true;
   };
-  gsImg.src = '/assets/g-store.png';
+  gsImg.src = './assets/g-store.png';
 
   const atmHead = new THREE.Mesh(
     new THREE.PlaneGeometry(0.9, 0.42),

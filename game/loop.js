@@ -99,9 +99,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
-  const bluePowerTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
+  const bluePowerTex = new THREE.TextureLoader().load('./assets/blue-power.jpg');
   bluePowerTex.colorSpace = THREE.SRGBColorSpace;
-  const faFubonTex = new THREE.TextureLoader().load('/assets/fa_ccby_fubon.jpg');
+  const faFubonTex = new THREE.TextureLoader().load('./assets/fa_ccby_fubon.jpg');
   faFubonTex.colorSpace = THREE.SRGBColorSpace;
 
   function buildWingBarrier() {
@@ -185,7 +185,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     metalness: 0.05,
   });
   new GLTFLoader().load(
-    '/assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
+    './assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
@@ -223,7 +223,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const flyingBalls = [];
   let flyingBallsActive = false;
   new GLTFLoader().load(
-    '/assets/baseball_ccby_hammaadakhtar.glb',
+    './assets/baseball_ccby_hammaadakhtar.glb',
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);

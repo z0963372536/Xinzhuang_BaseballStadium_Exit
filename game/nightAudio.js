@@ -6,13 +6,13 @@
  */
 export function createNightAmbience() {
   const ASSETS = {
-    ambience: '/assets/freesound_community-night-ambience-59071.mp3',
-    scooter: '/assets/freesound_community-scooter-drive-by-96779.mp3',
-    car: '/assets/soundque-car-passing-sound-soundque-field-recording-442774.mp3',
-    elevatorDing: '/assets/freesound_community-elevator-ding-at-arenco-tower-dubai-38520.mp3',
-    elevatorDoor: '/assets/freesoundfx-elevator-door-opening-2-sounds-included-462112.mp3',
-    elevatorMove: '/assets/freesound_community-elevatorlowersnd-77873.mp3',
-    floodlightOff: '/assets/freesound_community-light-switch-turn-on-47753.mp3',
+    ambience: './assets/freesound_community-night-ambience-59071.mp3',
+    scooter: './assets/freesound_community-scooter-drive-by-96779.mp3',
+    car: './assets/soundque-car-passing-sound-soundque-field-recording-442774.mp3',
+    elevatorDing: './assets/freesound_community-elevator-ding-at-arenco-tower-dubai-38520.mp3',
+    elevatorDoor: './assets/freesoundfx-elevator-door-opening-2-sounds-included-462112.mp3',
+    elevatorMove: './assets/freesound_community-elevatorlowersnd-77873.mp3',
+    floodlightOff: './assets/freesound_community-light-switch-turn-on-47753.mp3',
   };
 
   // Virtual Hexing St. (和興街) road line outside 3B / Left wing (A1-A11)

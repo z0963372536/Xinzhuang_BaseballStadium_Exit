@@ -63,7 +63,7 @@ export function buildInfield(scene, materials) {
     gDecalMat.map = t;
     gDecalMat.needsUpdate = true;
   };
-  gImg.src = '/assets/g-logo-white.png';
+  gImg.src = './assets/g-logo-white.png';
 
   const gDecal = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.8), gDecalMat);
   gDecal.rotation.x = -Math.PI / 2;

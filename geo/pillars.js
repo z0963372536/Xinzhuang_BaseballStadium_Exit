@@ -104,7 +104,7 @@ export function buildPillars(scene, materials) {
   if (trashCanPlacements.length > 0) {
     setTrashCanColliders(trashCanPlacements);
     new GLTFLoader().load(
-      '/assets/trash_can-ccby_YuryMisiyuk.glb',
+      './assets/trash_can-ccby_YuryMisiyuk.glb',
       (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);
