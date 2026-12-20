@@ -1058,13 +1058,13 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   const wbTex = new THREE.CanvasTexture(wbCanvas);
   wbTex.colorSpace = THREE.SRGBColorSpace;
   const wbMat = new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.5 });
-  for (const [ox, oz, ry] of [
-    [0, 0.415, 0],
-    [0, -0.415, Math.PI],
-    [-p1Sign * 0.415, 0, -p1Sign * (Math.PI / 2)],
+  // Place "ⓘ INFORMATION 服務台" ONLY on the left & right sides (±X) along the concourse
+  for (const [ox, ry] of [
+    [0.415, Math.PI / 2],
+    [-0.415, -Math.PI / 2],
   ]) {
     const wbFace = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.6), wbMat);
-    wbFace.position.set(p1X + ox, 2.65, 1.15 + oz);
+    wbFace.position.set(p1X + ox, 2.65, 1.15);
     wbFace.rotation.y = ry;
     infoGroup.add(wbFace);
   }
@@ -1077,29 +1077,37 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   iBracket.position.set(p1X, 2.65, 1.15 + 0.46);
   infoGroup.add(iBracket);
 
-  const iDiscCanvas = document.createElement('canvas');
-  iDiscCanvas.width = 256;
-  iDiscCanvas.height = 256;
-  const iCtx = iDiscCanvas.getContext('2d');
-  iCtx.fillStyle = '#ffffff';
-  iCtx.fillRect(0, 0, 256, 256);
-  iCtx.fillStyle = '#0ea5e9';
-  iCtx.beginPath();
-  iCtx.arc(128, 128, 96, 0, Math.PI * 2);
-  iCtx.fill();
-  iCtx.fillStyle = '#ffffff';
-  iCtx.beginPath();
-  iCtx.arc(128, 76, 16, 0, Math.PI * 2);
-  iCtx.fill();
-  iCtx.fillRect(114, 106, 28, 86);
-  const iDiscTex = new THREE.CanvasTexture(iDiscCanvas);
-  iDiscTex.colorSpace = THREE.SRGBColorSpace;
+  const makeIDiscTex = (flipVertical = false) => {
+    const iDiscCanvas = document.createElement('canvas');
+    iDiscCanvas.width = 256;
+    iDiscCanvas.height = 256;
+    const iCtx = iDiscCanvas.getContext('2d');
+    if (flipVertical) {
+      iCtx.translate(0, 256);
+      iCtx.scale(1, -1);
+    }
+    iCtx.fillStyle = '#ffffff';
+    iCtx.fillRect(0, 0, 256, 256);
+    iCtx.fillStyle = '#0ea5e9';
+    iCtx.beginPath();
+    iCtx.arc(128, 128, 96, 0, Math.PI * 2);
+    iCtx.fill();
+    iCtx.fillStyle = '#ffffff';
+    iCtx.beginPath();
+    iCtx.arc(128, 76, 16, 0, Math.PI * 2);
+    iCtx.fill();
+    iCtx.fillRect(114, 106, 28, 86);
+    const tex = new THREE.CanvasTexture(iDiscCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
 
   const iEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
-  const iFaceMat = new THREE.MeshBasicMaterial({ map: iDiscTex });
+  const iFaceMatTop = new THREE.MeshBasicMaterial({ map: makeIDiscTex(false) });
+  const iFaceMatBottom = new THREE.MeshBasicMaterial({ map: makeIDiscTex(true) });
   const iRing = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24),
-    [iEdgeMat, iFaceMat, iFaceMat]
+    [iEdgeMat, iFaceMatTop, iFaceMatBottom]
   );
   iRing.rotation.z = Math.PI / 2;
   iRing.position.set(p1X, 2.65, 1.15 + 0.76);
