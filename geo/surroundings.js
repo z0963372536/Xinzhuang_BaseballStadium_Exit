@@ -123,9 +123,9 @@ export function buildSurroundings(scene) {
     group.add(glow);
   }
 
-  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 塔樓) beyond the 1B Scenic Lake
+  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 景觀樓) at the far plaza beyond the Scenic Lake (Photo eec45273)
   const towerGroup = new THREE.Group();
-  towerGroup.position.set(118, groundY, -112);
+  towerGroup.position.set(148, groundY, -126);
 
   const towerBodyMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.85 });
   const towerRoofMat = new THREE.MeshStandardMaterial({ color: 0x16382d, roughness: 0.65 });
@@ -167,11 +167,11 @@ export function buildSurroundings(scene) {
   }
   group.add(towerGroup);
 
-  // 5b. Xinzhuang Civil Sports Center (新莊國民運動中心) with its iconic sweeping skywalk ramp
-  //     Located southeast of 1st-base / Scenic Lake (visible from B1-B6 outer concourse)
+  // 5b. Xinzhuang Civil Sports Center (新莊國民運動中心) behind B1-B4 / Home-Plate plaza,
+  //     with its skywalk ramp sloping down toward the Scenic Lake (Photo eec45273)
   const scGroup = new THREE.Group();
-  scGroup.position.set(86, groundY, -6);
-  scGroup.rotation.y = -Math.PI * 0.62;
+  scGroup.position.set(48, groundY, 26);
+  scGroup.rotation.y = -Math.PI * 0.82;
 
   const scWallMat = new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.86 });
   const scGlassMat = new THREE.MeshStandardMaterial({
