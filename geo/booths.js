@@ -1019,7 +1019,7 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   hydrantRed.position.set(wallX + p1Sign * 0.9, 1.85, wallZ + 0.22);
   infoGroup.add(hydrantRed);
 
-  // Glowing circular cyan-blue "i" lightbox + black wrap band on 左2 pillar (p1)
+  // Glowing circular cyan-blue "i" lightbox + black wrap band on 左2 pillar (p1, Photo 89e3dd0d)
   const p1X = p1Sign * (bayLen * 0.5);
   const wrapBand = new THREE.Mesh(
     new THREE.BoxGeometry(0.82, 0.65, 0.82),
@@ -1028,12 +1028,69 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   wrapBand.position.set(p1X, 2.65, 1.15);
   infoGroup.add(wrapBand);
 
+  // "ⓘ INFORMATION 服務台" badge on front of black wrap band
+  const wbCanvas = document.createElement('canvas');
+  wbCanvas.width = 256;
+  wbCanvas.height = 256;
+  const wbCtx = wbCanvas.getContext('2d');
+  wbCtx.fillStyle = '#11151c';
+  wbCtx.fillRect(0, 0, 256, 256);
+  wbCtx.strokeStyle = '#cbd5e1';
+  wbCtx.lineWidth = 6;
+  wbCtx.beginPath();
+  wbCtx.arc(128, 76, 34, 0, Math.PI * 2);
+  wbCtx.stroke();
+  wbCtx.fillStyle = '#e2e8f0';
+  wbCtx.textAlign = 'center';
+  wbCtx.font = 'bold 42px sans-serif';
+  wbCtx.fillText('i', 128, 91);
+  wbCtx.font = 'bold 28px "Noto Sans TC", sans-serif';
+  wbCtx.fillText('INFORMATION', 128, 152);
+  wbCtx.font = 'bold 30px "Noto Sans TC", sans-serif';
+  wbCtx.fillText('服務台', 128, 198);
+  const wbTex = new THREE.CanvasTexture(wbCanvas);
+  wbTex.colorSpace = THREE.SRGBColorSpace;
+  const wbFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.76, 0.6),
+    new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.5 })
+  );
+  wbFront.position.set(p1X, 2.65, 1.15 + 0.415);
+  infoGroup.add(wbFront);
+
+  // Mounting bracket + projecting circular cyan-blue "i" lightbox clear of the pillar
+  const iBracket = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.14, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+  );
+  iBracket.position.set(p1X + p1Sign * 0.48, 2.65, 1.15);
+  infoGroup.add(iBracket);
+
+  const iDiscCanvas = document.createElement('canvas');
+  iDiscCanvas.width = 256;
+  iDiscCanvas.height = 256;
+  const iCtx = iDiscCanvas.getContext('2d');
+  iCtx.fillStyle = '#ffffff';
+  iCtx.fillRect(0, 0, 256, 256);
+  iCtx.fillStyle = '#0ea5e9';
+  iCtx.beginPath();
+  iCtx.arc(128, 128, 96, 0, Math.PI * 2);
+  iCtx.fill();
+  iCtx.fillStyle = '#ffffff';
+  iCtx.beginPath();
+  iCtx.arc(128, 76, 16, 0, Math.PI * 2);
+  iCtx.fill();
+  iCtx.fillRect(114, 106, 28, 86);
+  const iDiscTex = new THREE.CanvasTexture(iDiscCanvas);
+  iDiscTex.colorSpace = THREE.SRGBColorSpace;
+
+  const iEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+  const iFaceMat = new THREE.MeshBasicMaterial({ map: iDiscTex });
   const iRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.12, 24),
-    new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })
+    new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24),
+    [iEdgeMat, iFaceMat, iFaceMat]
   );
   iRing.rotation.z = Math.PI / 2;
-  iRing.position.set(p1X + p1Sign * 0.55, 2.65, 1.15);
+  iRing.position.set(p1X + p1Sign * 0.82, 2.65, 1.15);
   infoGroup.add(iRing);
 
   // Red-and-white standing AED station in front of 左3 pillar (p0)
