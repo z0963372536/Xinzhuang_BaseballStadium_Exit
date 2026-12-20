@@ -1,98 +1,96 @@
 import * as THREE from 'three';
 
 /**
- * Builds the nighttime Xinzhuang Sports Park surroundings outside the 2F stadium:
- * 1. Dark park grass ground & 1B-side Scenic Lake (景觀湖) below the 2F concourse
- * 2. Lakeside tree silhouettes & warm-amber park path lamps (Photo 1433c393)
- * 3. Iconic Xinzhuang Sports Park Clock Tower (鐘樓 / 塔樓) beyond the 1B outfield
- * 4. Distant Hexing St. / Fuxing Rd. city apartment silhouettes with sparse night windows
+ * Builds the nighttime Xinzhuang Sports Park surroundings strictly OUTSIDE the stadium:
+ * Stadium outer perimeter (home plate z=-12 to scoreboards z=-168, wings x=±75)
+ * fits inside radius ~96m centered at (0, -95). All surroundings sit beyond radius >= 98m.
  */
 export function buildSurroundings(scene) {
   const group = new THREE.Group();
-  const groundY = -3.8;
+  const groundY = -5.25; // Safely below fieldY (-5.0) so it never overlaps the baseball field
+  const centerZ = -95;
 
   // 1. Wide dark park ground plane beneath and around the stadium
   const parkGroundMat = new THREE.MeshStandardMaterial({
     color: 0x0f1a14,
     roughness: 0.95,
   });
-  const parkGround = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), parkGroundMat);
+  const parkGround = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), parkGroundMat);
   parkGround.rotation.x = -Math.PI / 2;
-  parkGround.position.set(0, groundY, -55);
+  parkGround.position.set(0, groundY, centerZ);
   parkGround.receiveShadow = true;
   group.add(parkGround);
 
-  // 2. Scenic Lake (景觀湖) on the 1st-base / East side (x > 46, z = -10 .. -108)
+  // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 88 .. 152, z = -30 .. -135)
   const lakeMat = new THREE.MeshStandardMaterial({
     color: 0x08161b,
     roughness: 0.14,
     metalness: 0.72,
   });
   const lakeShape = new THREE.Shape();
-  lakeShape.moveTo(46, -16);
-  lakeShape.bezierCurveTo(58, -8, 86, -14, 102, -34);
-  lakeShape.bezierCurveTo(116, -54, 110, -86, 88, -104);
-  lakeShape.bezierCurveTo(68, -116, 48, -98, 46, -72);
-  lakeShape.bezierCurveTo(44, -48, 40, -28, 46, -16);
+  lakeShape.moveTo(92, -32);
+  lakeShape.bezierCurveTo(112, -26, 142, -38, 152, -62);
+  lakeShape.bezierCurveTo(160, -88, 148, -122, 122, -134);
+  lakeShape.bezierCurveTo(98, -142, 86, -118, 88, -88);
+  lakeShape.bezierCurveTo(90, -64, 82, -42, 92, -32);
 
   const lakeGeo = new THREE.ShapeGeometry(lakeShape, 24);
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
   lake.rotation.x = -Math.PI / 2;
-  lake.position.y = groundY + 0.06;
+  lake.position.y = groundY + 0.08;
   group.add(lake);
 
-  // 3. Lakeside & park tree silhouettes (InstancedMesh for low draw-call overhead)
+  // 3. Lakeside & park tree silhouettes (all guaranteed outside stadium radius >= 98m from (0, -95))
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.95 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x102217, roughness: 0.9 });
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6);
-  const crownGeo = new THREE.DodecahedronGeometry(2.1, 1);
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.8, 6);
+  const crownGeo = new THREE.DodecahedronGeometry(2.5, 1);
 
   const treeCoords = [
-    // Along 1B lakeside path (seen from B7-B11 railings)
-    [43, -24, 1.0],
-    [46, -34, 1.15],
-    [52, -45, 0.95],
-    [58, -56, 1.2],
-    [62, -68, 1.05],
-    [60, -80, 1.15],
-    [54, -92, 1.0],
-    [72, -96, 1.25],
-    [86, -92, 1.1],
-    [98, -76, 1.15],
-    [104, -56, 1.2],
-    [96, -34, 1.05],
-    // Outfield park trees
-    [28, -112, 1.25],
-    [12, -118, 1.15],
-    [-8, -120, 1.2],
-    [-26, -116, 1.1],
-    [-44, -108, 1.15],
-    // 3B / Hexing St. sidewalk trees
-    [-48, -86, 1.0],
-    [-38, -68, 0.95],
-    [-28, -48, 1.05],
-    [-20, -28, 0.95],
-  ];
+    // Along 1B lakeside shore outside B7-B11 railings
+    [88, -42, 1.1],
+    [92, -56, 1.25],
+    [94, -72, 1.05],
+    [96, -88, 1.2],
+    [98, -104, 1.15],
+    [96, -120, 1.1],
+    [114, -136, 1.25],
+    [136, -130, 1.15],
+    [152, -108, 1.2],
+    [156, -78, 1.25],
+    [146, -46, 1.1],
+    // Behind outfield scoreboards (z < -195)
+    [48, -196, 1.3],
+    [18, -202, 1.2],
+    [-16, -202, 1.25],
+    [-52, -194, 1.2],
+    // Outside 3B / Hexing St. side (x < -98)
+    [-98, -148, 1.15],
+    [-104, -118, 1.1],
+    [-102, -88, 1.2],
+    [-96, -58, 1.05],
+    [-82, -32, 1.0],
+  ].filter(([tx, tz]) => Math.hypot(tx, tz - centerZ) > 98);
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
   const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeCoords.length);
   const dummy = new THREE.Object3D();
 
   treeCoords.forEach(([tx, tz, sc], idx) => {
-    dummy.position.set(tx, groundY + 1.2 * sc, tz);
+    dummy.position.set(tx, groundY + 1.4 * sc, tz);
     dummy.scale.set(sc, sc, sc);
     dummy.rotation.y = idx * 0.9;
     dummy.updateMatrix();
     trunks.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(tx, groundY + 3.1 * sc, tz);
+    dummy.position.set(tx, groundY + 3.6 * sc, tz);
     dummy.scale.set(sc * 1.15, sc * 0.92, sc * 1.15);
     dummy.updateMatrix();
     crowns.setMatrixAt(idx, dummy.matrix);
   });
   group.add(trunks, crowns);
 
-  // 4. Warm-amber lakeside park post lamps (Photo 1433c393)
+  // 4. Warm-amber lakeside park post lamps (outside 1B railing along the shore)
   const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x263230, roughness: 0.6 });
   const lampBulbMat = new THREE.MeshStandardMaterial({
     color: 0xffd28a,
@@ -101,32 +99,32 @@ export function buildSurroundings(scene) {
     roughness: 0.3,
   });
   const lampCoords = [
-    [47, -28],
-    [54, -50],
-    [60, -72],
-    [76, -90],
+    [90, -48],
+    [94, -76],
+    [98, -106],
+    [116, -132],
   ];
   for (const [lx, lz] of lampCoords) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.3, 8), lampPostMat);
-    post.position.set(lx, groundY + 1.15, lz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.5, 8), lampPostMat);
+    post.position.set(lx, groundY + 1.25, lz);
     group.add(post);
 
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.28, 8), lampBulbMat);
-    head.position.set(lx, groundY + 2.35, lz);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.3, 8), lampBulbMat);
+    head.position.set(lx, groundY + 2.55, lz);
     group.add(head);
 
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 8), lampPostMat);
-    cap.position.set(lx, groundY + 2.55, lz);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.18, 8), lampPostMat);
+    cap.position.set(lx, groundY + 2.78, lz);
     group.add(cap);
 
-    const glow = new THREE.PointLight(0xffb85c, 2.8, 16, 1.6);
-    glow.position.set(lx, groundY + 2.3, lz);
+    const glow = new THREE.PointLight(0xffb85c, 3.2, 18, 1.5);
+    glow.position.set(lx, groundY + 2.5, lz);
     group.add(glow);
   }
 
-  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 塔樓) beyond 1B outfield (Photo 1433c393)
+  // 5. Xinzhuang Sports Park Clock Tower (鐘樓 / 塔樓) beyond the 1B Scenic Lake
   const towerGroup = new THREE.Group();
-  towerGroup.position.set(82, groundY, -78);
+  towerGroup.position.set(118, groundY, -112);
 
   const towerBodyMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.85 });
   const towerRoofMat = new THREE.MeshStandardMaterial({ color: 0x16382d, roughness: 0.65 });
@@ -137,41 +135,38 @@ export function buildSurroundings(scene) {
     roughness: 0.4,
   });
 
-  // Lower & upper tower shaft
-  const baseShaft = new THREE.Mesh(new THREE.BoxGeometry(5.6, 10.5, 5.6), towerBodyMat);
-  baseShaft.position.y = 5.25;
+  const baseShaft = new THREE.Mesh(new THREE.BoxGeometry(6.0, 12.0, 6.0), towerBodyMat);
+  baseShaft.position.y = 6.0;
   towerGroup.add(baseShaft);
 
-  const belfry = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.8, 4.6), towerBodyMat);
-  belfry.position.y = 12.4;
+  const belfry = new THREE.Mesh(new THREE.BoxGeometry(5.0, 4.2, 5.0), towerBodyMat);
+  belfry.position.y = 14.1;
   towerGroup.add(belfry);
 
-  // Pointed green pyramidal roof + spire
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 4.2, 4), towerRoofMat);
-  roof.position.y = 16.4;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 4.6, 4), towerRoofMat);
+  roof.position.y = 18.5;
   roof.rotation.y = Math.PI / 4;
   towerGroup.add(roof);
 
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 2.0, 6), lampPostMat);
-  spire.position.y = 19.3;
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 2.2, 6), lampPostMat);
+  spire.position.y = 21.8;
   towerGroup.add(spire);
 
-  // Glowing clock faces on all 4 sides of the belfry
-  const clockGeo = new THREE.CircleGeometry(0.85, 16);
+  const clockGeo = new THREE.CircleGeometry(0.95, 16);
   for (const [cx, cz, ry] of [
-    [0, -2.32, Math.PI],
-    [0, 2.32, 0],
-    [-2.32, 0, -Math.PI / 2],
-    [2.32, 0, Math.PI / 2],
+    [0, -2.52, Math.PI],
+    [0, 2.52, 0],
+    [-2.52, 0, -Math.PI / 2],
+    [2.52, 0, Math.PI / 2],
   ]) {
     const face = new THREE.Mesh(clockGeo, clockFaceMat);
-    face.position.set(cx, 12.5, cz);
+    face.position.set(cx, 14.2, cz);
     face.rotation.y = ry;
     towerGroup.add(face);
   }
   group.add(towerGroup);
 
-  // 6. Distant city skyline silhouettes (Hexing St. / Fuxing Rd. / Park Rd.)
+  // 6. Distant city skyline silhouettes around the outer perimeter (radius 165-205m)
   const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0d121b, roughness: 0.92 });
   const winMat = new THREE.MeshStandardMaterial({
     color: 0xfde68a,
@@ -183,30 +178,29 @@ export function buildSurroundings(scene) {
   const ringCount = 36;
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2;
-    const radius = 128 + ((i * 37) % 34);
+    const radius = 165 + ((i * 37) % 40);
     const bx = Math.cos(angle) * radius;
-    const bz = -50 + Math.sin(angle) * radius;
-    const bw = 12 + ((i * 19) % 14);
-    const bd = 10 + ((i * 13) % 10);
-    const bh = 14 + ((i * 29) % 24);
+    const bz = centerZ + Math.sin(angle) * radius;
+    const bw = 14 + ((i * 19) % 16);
+    const bd = 12 + ((i * 13) % 10);
+    const bh = 16 + ((i * 29) % 26);
 
     const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bldgMat);
     bldg.position.set(bx, groundY + bh * 0.5, bz);
     bldg.rotation.y = -angle;
     group.add(bldg);
 
-    // Sparse late-night apartment windows facing the stadium
     if (i % 2 === 0) {
       for (let w = 0; w < 2; w++) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), winMat);
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), winMat);
         const wy = groundY + bh * (0.42 + w * 0.24);
-        const dirToCenter = new THREE.Vector3(-bx, 0, -50 - bz).normalize();
+        const dirToCenter = new THREE.Vector3(-bx, 0, centerZ - bz).normalize();
         win.position.set(
           bx + dirToCenter.x * (bd * 0.52),
           wy,
           bz + dirToCenter.z * (bd * 0.52)
         );
-        win.lookAt(0, wy, -50);
+        win.lookAt(0, wy, centerZ);
         group.add(win);
       }
     }
