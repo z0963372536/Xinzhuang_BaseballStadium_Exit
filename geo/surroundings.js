@@ -13,8 +13,9 @@ export function buildSurroundings(scene) {
 
   // 1. Wide dark park ground ring strictly OUTSIDE the stadium (inner hole radius = 102m)
   const parkGroundMat = new THREE.MeshStandardMaterial({
-    color: 0x0f1a14,
-    roughness: 0.95,
+    color: 0x0c1016,
+    roughness: 0.96,
+    envMapIntensity: 0.15,
   });
   const parkGround = new THREE.Mesh(new THREE.RingGeometry(102, 320, 64), parkGroundMat);
   parkGround.rotation.x = -Math.PI / 2;
@@ -25,9 +26,10 @@ export function buildSurroundings(scene) {
   // 2. Scenic Lake (景觀湖) strictly outside the 1st-base / East side (x = 88 .. 136, z = -14 .. -92)
   //    Note: Shape 2D +Y maps to -Z after rotation.x = -PI/2
   const lakeMat = new THREE.MeshStandardMaterial({
-    color: 0x08161b,
-    roughness: 0.14,
-    metalness: 0.72,
+    color: 0x050a10,
+    roughness: 0.24,
+    metalness: 0.45,
+    envMapIntensity: 0.22,
   });
   const lakeShape = new THREE.Shape();
   lakeShape.moveTo(90, 14);
