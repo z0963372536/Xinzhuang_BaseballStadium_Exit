@@ -231,13 +231,14 @@ export function createNightAmbience() {
     src.buffer = buffers.elevatorMove;
     const gain = audioCtx.createGain();
     const now = audioCtx.currentTime;
-    const dur = Math.min(2.0, buffers.elevatorMove.duration);
+    const offset = Math.min(2.0, Math.max(0, buffers.elevatorMove.duration - 0.5));
+    const dur = Math.min(1.8, buffers.elevatorMove.duration - offset);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.32, now + 0.12);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     src.connect(gain);
     gain.connect(masterGain);
-    src.start(now, 0, dur);
+    src.start(now, offset, dur);
   }
 
   function playFloodlightOff() {
