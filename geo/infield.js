@@ -639,25 +639,34 @@ export function buildInfield(scene, materials) {
       group.add(banner);
     }
 
-    // Scalloped arched canopy vault curving UPWARD (∩ shape) over the upper deck (stops 1 bay before 15; 14–15 is open-air)
+    // Scalloped arched canopy vault curving UPWARD (∩ shape) spanning across both inner & outer columns
     if (i >= 1 && i <= 27) {
       const archR = len * 0.5;
-      const roofDepth = 9.5;
+      const roofDepth = 12.8;
       const archGeo = new THREE.CylinderGeometry(archR, archR, roofDepth, 12, 1, true, -Math.PI * 0.5, Math.PI);
       archGeo.rotateX(-Math.PI / 2); // +Z -> +Y (arches UPWARD)
       const arch = new THREE.Mesh(archGeo, canopyMat);
-      arch.position.set(midX + nx * 1.6, 10.1, midZ + nz * 1.6);
-      arch.lookAt(midX + nx * 8, 9.5, midZ + nz * 8);
+      arch.position.set(midX + nx * 3.6, 10.1, midZ + nz * 3.6);
+      arch.lookAt(midX + nx * 10, 9.5, midZ + nz * 10);
       group.add(arch);
     }
 
-    // Continue the 0.75m x 0.75m inner concrete pillar straight upward to support the roof (L14..R14)
+    // Continue BOTH inner & outer 0.75m x 0.75m concrete pillars straight upward + top steel cross-beam (Photo 3889647f)
     if (i >= 1 && i <= 28) {
       const pAngle = Math.atan2(p0.outer.x - p0.inner.x, p0.outer.z - p0.inner.z);
-      const roofCol = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.9, 0.75), riserMat);
-      roofCol.position.set(a.x, 7.45, a.z);
-      roofCol.rotation.y = pAngle;
-      group.add(roofCol);
+      for (const colPt of [a, p0.outer]) {
+        const roofCol = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.9, 0.75), riserMat);
+        roofCol.position.set(colPt.x, 7.45, colPt.z);
+        roofCol.rotation.y = pAngle;
+        group.add(roofCol);
+      }
+
+      const spanVec = new THREE.Vector3(p0.outer.x - a.x, 0, p0.outer.z - a.z);
+      const spanLen = spanVec.length();
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, spanLen), steelBeamMat);
+      topBeam.position.set((a.x + p0.outer.x) * 0.5, 10.1, (a.z + p0.outer.z) * 0.5);
+      topBeam.rotation.y = pAngle;
+      group.add(topBeam);
     }
   }
 
