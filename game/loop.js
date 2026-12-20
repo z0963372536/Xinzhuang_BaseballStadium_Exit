@@ -457,7 +457,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       (state.anomalyScope === 'center' || state.anomalyScope === exitSide);
 
     const correct = choseForward ? !anomalyAppliesToSide : anomalyAppliesToSide;
-    const fadeDelay = choseForward ? 360 : 580; // Brief extra moment when entering elevator so doors begin closing
+    const fadeDelay = choseForward ? 360 : 820; // Let elevator doors close after player steps inside cab
     if (!choseForward) {
       nightAmbience.playElevatorMove();
     }
@@ -465,7 +465,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       setTimeout(() => {
         ui.fadeEl.classList.toggle('fail', !correct);
         ui.fadeEl.classList.add('active');
-      }, choseForward ? 0 : 220);
+      }, choseForward ? 0 : 450);
     }
 
     setTimeout(() => {
@@ -796,8 +796,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         }
       }
 
-      // Turn-back trigger: only fires if player has walked out into the concourse and then walked back into the elevator!
-      if (state.hasEnteredWing && Math.abs(pos.x) < 1.4 && pos.z > -8.1) {
+      // Turn-back trigger: only fires once player walks all the way inside the elevator cab!
+      if (state.hasEnteredWing && Math.abs(pos.x) < 0.72 && pos.z > -6.35) {
         triggerRoundResolution(false, state.lastVisitedSide);
       }
     },
