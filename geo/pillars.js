@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
 import { createSectionSignTexture } from '../posters.js';
 
@@ -14,6 +15,7 @@ export function buildPillars(scene, materials) {
   const collarMat = new THREE.MeshStandardMaterial({ color: 0xcdcbc2, roughness: 0.85 });
 
   const pillarMat = materials.pillarPaintMat || materials.concreteMat;
+  const trashCanPlacements = [];
   for (let i = 0; i < PILLAR_PAIRS.length; i++) {
     const p = PILLAR_PAIRS[i];
     const pAngle = Math.atan2(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
@@ -71,6 +73,19 @@ export function buildPillars(scene, materials) {
       signGroup.add(faceMinusX);
 
       group.add(signGroup);
+
+      // Place trash cans under section signs 1..5, and only odd signs after 5 (7, 9, 11)
+      const secNum = parseInt(sectionCode.slice(1), 10);
+      if (secNum <= 5 || secNum % 2 === 1) {
+        const outDx = p.outer.x - p.inner.x;
+        const outDz = p.outer.z - p.inner.z;
+        const outLen = Math.hypot(outDx, outDz) || 1;
+        trashCanPlacements.push({
+          x: p.inner.x + (outDx / outLen) * 0.78,
+          z: p.inner.z + (outDz / outLen) * 0.78,
+          rotY: pAngle,
+        });
+      }
     }
 
     const outerPillar = new THREE.Mesh(pillarGeo, pillarMat);
@@ -79,6 +94,37 @@ export function buildPillars(scene, materials) {
     outerPillar.castShadow = true;
     outerPillar.receiveShadow = true;
     group.add(outerPillar);
+  }
+
+  // Load CC-BY trash can model (YuryMisiyuk) and place at qualifying section pillars
+  if (trashCanPlacements.length > 0) {
+    new GLTFLoader().load(
+      '/assets/trash_can-ccby_YuryMisiyuk.glb',
+      (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const scale = size.y > 0.001 ? 0.92 / size.y : 1;
+
+        const proto = new THREE.Group();
+        root.scale.multiplyScalar(scale);
+        root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+        proto.add(root);
+
+        for (const loc of trashCanPlacements) {
+          const bin = proto.clone();
+          bin.position.set(loc.x, 0, loc.z);
+          bin.rotation.y = loc.rotY;
+          group.add(bin);
+        }
+      },
+      undefined,
+      () => {}
+    );
   }
 
   scene.add(group);
