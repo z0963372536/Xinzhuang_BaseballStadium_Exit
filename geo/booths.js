@@ -38,10 +38,15 @@ export function buildBooths(scene, materials) {
   });
 
   const menuGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xfff3d6,
+    color: 0xe8dcc2,
     emissive: new THREE.Color(0xffe4a8),
-    emissiveIntensity: 0.55,
-    roughness: 0.3,
+    emissiveIntensity: 0.28,
+    roughness: 0.35,
+  });
+
+  const menuOffMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1e26,
+    roughness: 0.55,
   });
 
   const signBlankMat = new THREE.MeshStandardMaterial({
@@ -50,10 +55,17 @@ export function buildBooths(scene, materials) {
   });
 
   const roundLightMat = new THREE.MeshStandardMaterial({
-    color: 0xf4f6f8,
-    emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 0.45,
-    roughness: 0.3,
+    color: 0xdbe2ec,
+    emissive: new THREE.Color(0xe2e8f0),
+    emissiveIntensity: 0.24,
+    roughness: 0.35,
+  });
+
+  const roundDimMat = new THREE.MeshStandardMaterial({
+    color: 0x7c8696,
+    emissive: new THREE.Color(0x94a3b8),
+    emissiveIntensity: 0.12,
+    roughness: 0.4,
   });
 
   // 1. Home-plate Grand Entrance & Elevator Core (bays 13-15, 左2..左1..右1..右2)
@@ -85,6 +97,8 @@ export function buildBooths(scene, materials) {
     const p1 = PILLAR_PAIRS[bayIdx + 1];
     if (!p0 || !p1) continue;
 
+    // Leave only 1 shop per wing dimly lit (bay 10 on Left, bay 20 on Right) for an eerie after-hours feel
+    const isDimlyLit = bayIdx === 10 || bayIdx === 20;
     // Place each shop's pillar signboard on the pillar NOT occupied by an adjacent under-stair kiosk
     const useP1 = bayIdx === 8 || bayIdx === 25;
     const booth = createRecessedShopBooth(p0, p1, {
@@ -93,11 +107,12 @@ export function buildBooths(scene, materials) {
       counterTopMat,
       counterBaseMat,
       steelDoorMat,
-      menuGlowMat,
+      menuGlowMat: isDimlyLit ? menuGlowMat : menuOffMat,
       signBlankMat,
-      roundLightMat,
+      roundLightMat: isDimlyLit ? roundLightMat : roundDimMat,
       concreteMat: materials.concreteMat,
       steelMat: materials.steelMat,
+      shopLightIntensity: isDimlyLit ? 1.15 : 0,
     }, useP1);
     group.add(booth);
   }
@@ -474,10 +489,12 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   interiorCeil.position.set(shopCenterX, 2.7, shopZOffset);
   boothGroup.add(interiorCeil);
 
-  // Warm interior point light
-  const shopLight = new THREE.PointLight(0xffe7ba, 3.2, 9);
-  shopLight.position.set(shopCenterX, 2.45, -0.8);
-  boothGroup.add(shopLight);
+  // Dim interior point light only for the few shops that still have power after hours
+  if (mats.shopLightIntensity > 0) {
+    const shopLight = new THREE.PointLight(0xffe3b8, mats.shopLightIntensity, 7);
+    shopLight.position.set(shopCenterX, 2.45, -0.8);
+    boothGroup.add(shopLight);
+  }
 
   // 3. Service Counter (dark base + white counter top)
   const counterBase = new THREE.Mesh(
