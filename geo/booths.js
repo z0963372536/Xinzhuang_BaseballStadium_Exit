@@ -386,7 +386,7 @@ function createRecessedShopBooth(p0, p1, mats) {
   }
 
   // Rooftop tubular metal safety railings (y = wallH .. wallH + 1.05)
-  const roofRailMat = mats.blackSteelMat;
+  const roofRailMat = mats.blackSteelMat || mats.steelMat;
   const rH = 1.05;
   for (const rz of [-0.15, -buildingDepth + 0.05]) {
     for (const ry of [0.52, rH]) {
