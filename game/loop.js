@@ -152,13 +152,19 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   }
 
   const savedLights = new Map();
+  const savedEmissives = new Map();
+  const origEnvIntensity = scene.environmentIntensity ?? 1.0;
   const tmpLightPos = new THREE.Vector3();
   let blackoutPending = false;
 
   function clearAnomalies() {
     blackoutPending = false;
+    scene.environmentIntensity = origEnvIntensity;
     for (const [light, origInt] of savedLights.entries()) {
       light.intensity = origInt;
+    }
+    for (const [mat, origEmissive] of savedEmissives.entries()) {
+      mat.emissiveIntensity = origEmissive;
     }
     while (anomalyGroup.children.length > 0) {
       const child = anomalyGroup.children.pop();
@@ -328,9 +334,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         m.needsUpdate = true;
       }
     } else if (pick === 'blackout_elevator') {
-      // Cache all non-elevator lights once, then snap them off with a heavy floodlight breaker sound
+      // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
-        if (!obj.isLight) return;
         let p = obj.parent;
         while (p) {
           if (p === anomalyGroup) return;
@@ -338,9 +343,19 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         }
         obj.getWorldPosition(tmpLightPos);
         const distToElev = Math.hypot(tmpLightPos.x, tmpLightPos.z - -7.4);
-        if (distToElev < 3.6) return; // Keep elevator cab light on!
-        if (!savedLights.has(obj)) {
-          savedLights.set(obj, obj.intensity);
+        if (distToElev < 3.6) return; // Keep elevator cab light & marquee bright!
+
+        if (obj.isLight) {
+          if (!savedLights.has(obj)) {
+            savedLights.set(obj, obj.intensity);
+          }
+        } else if (obj.isMesh && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (m && typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0 && !savedEmissives.has(m)) {
+              savedEmissives.set(m, m.emissiveIntensity);
+            }
+          }
         }
       });
 
@@ -690,9 +705,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (blackoutPending && Math.hypot(pos.x, pos.z - -12.0) > 26) {
         blackoutPending = false;
         nightAmbience.playFloodlightOff();
+        scene.environmentIntensity = 0.04;
         materials.lightStripMat.color.setHex(0x090b10);
         for (const [light] of savedLights.entries()) {
-          light.intensity = light.isAmbientLight || light.isHemisphereLight ? 0.03 : 0;
+          light.intensity = light.isAmbientLight || light.isHemisphereLight ? 0.015 : 0;
+        }
+        for (const [mat] of savedEmissives.entries()) {
+          mat.emissiveIntensity = 0;
         }
       }
 
