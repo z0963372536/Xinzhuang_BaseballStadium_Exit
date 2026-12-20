@@ -69,13 +69,25 @@ export function buildSurroundings(scene) {
     [18, -202, 1.2],
     [-16, -202, 1.25],
     [-52, -194, 1.2],
-    // Outside 3B / Hexing St. side (x < -98)
+    // Outside 3B / Hexing St. & Fuxing Rd. northwest park grove (Photo 8419b8b2)
     [-98, -148, 1.15],
+    [-112, -160, 1.25],
+    [-124, -144, 1.1],
+    [-108, -132, 1.2],
+    [-128, -124, 1.05],
     [-104, -118, 1.1],
+    [-118, -104, 1.25],
     [-102, -88, 1.2],
+    [-122, -82, 1.1],
     [-96, -58, 1.05],
+    [-110, -52, 1.2],
+    [-90, -40, 1.15],
     [-82, -32, 1.0],
-  ].filter(([tx, tz]) => Math.hypot(tx, tz - centerZ) > 98);
+    [-74, -22, 1.1],
+    [-86, -172, 1.2],
+    [-68, -184, 1.25],
+    [-102, -176, 1.15],
+  ].filter(([tx, tz]) => Math.hypot(tx, tz - centerZ) > 94);
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
   const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeCoords.length);
@@ -168,7 +180,7 @@ export function buildSurroundings(scene) {
     () => {}
   );
 
-  // 3c. Palm trees (UPWARD) lined up in front of Xinzhuang Civil Sports Center (Photo 3d7c6bbc)
+  // 3c. Palm trees (UPWARD) in front of Sports Center (Photo 3d7c6bbc) & 3B park corner (Photo 8419b8b2)
   const palmCoords = [
     [22, 16, 1.0],
     [32, 13, 1.05],
@@ -176,6 +188,12 @@ export function buildSurroundings(scene) {
     [52, 7, 1.05],
     [62, 4, 1.0],
     [72, 1, 0.95],
+    // 3B / Hexing St. sidewalk & park edge
+    [-92, -68, 1.0],
+    [-96, -98, 1.05],
+    [-100, -130, 0.95],
+    [-88, -158, 1.05],
+    [-74, -174, 1.0],
   ];
   gltfLoader.load(
     '/assets/plant_series__palm_tree_ccby_UPWARD.glb',
