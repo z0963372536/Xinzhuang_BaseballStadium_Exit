@@ -41,6 +41,7 @@ export function createNightAmbience() {
 
   let ambienceSource = null;
   let nextVehicleTimer = null;
+  let lastDistToElev = 0;
   const activeVehicles = new Set();
 
   function ensureContext() {
@@ -193,12 +194,33 @@ export function createNightAmbience() {
     const gain = audioCtx.createGain();
     const now = audioCtx.currentTime;
     const dur = Math.min(1.8, seg.duration / src.playbackRate.value);
+    const distScale = lastDistToElev <= 2.5 ? 1 : 1 / (1 + (lastDistToElev - 2.5) * 0.16);
+    const peakGain = 0.26 * distScale;
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.26, now + 0.04);
-    gain.gain.setValueAtTime(0.26, now + Math.max(0.05, dur - 0.1));
+    gain.gain.linearRampToValueAtTime(peakGain, now + 0.04);
+    gain.gain.setValueAtTime(peakGain, now + Math.max(0.05, dur - 0.1));
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(gain);
-    gain.connect(masterGain);
+
+    // Distance muffling + 3D directional panning toward the elevator doorway (0, 1.5, -7.4)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = Math.max(1200, 12000 * distScale);
+
+    const panner = audioCtx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 1;
+    panner.rolloffFactor = 0; // Volume handled explicitly by distScale
+    if (panner.positionX) {
+      panner.positionX.value = 0;
+      panner.positionY.value = 1.5;
+      panner.positionZ.value = -7.4;
+    }
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(panner);
+    panner.connect(masterGain);
     src.start(now, seg.offset, seg.duration);
   }
 
@@ -372,6 +394,7 @@ export function createNightAmbience() {
     }
 
     const distToElev = Math.hypot(pos.x, pos.z - -7.4);
+    lastDistToElev = distToElev;
     const inElevator = distToElev < 2.4;
 
     // 1. Park cricket ambience:
