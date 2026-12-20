@@ -127,12 +127,36 @@ export function clampToConcourse(x, z) {
     }
   }
 
-  // Also allow walking into the Home-Plate Elevator Lobby & open elevator cab (overlaps concourse at z=-14.0 down to z=-6.2)
+  // Open up the entire Home-Plate Grand Entrance lobby (bays 13, 14, 15) up to 0.6m in front of the shutters & elevator wall
+  for (const bayIdx of [13, 14, 15]) {
+    const p0 = PILLAR_PAIRS[bayIdx];
+    const p1 = PILLAR_PAIRS[bayIdx + 1];
+    const a = lerpPt(p0.inner, p0.outer, 0.82);
+    const b = lerpPt(p1.inner, p1.outer, 0.82);
+    const lobbyDepth = 4.4;
+    const c = {
+      x: p1.outer.x + p1.outNormal.x * lobbyDepth,
+      z: p1.outer.z + p1.outNormal.z * lobbyDepth,
+    };
+    const d = {
+      x: p0.outer.x + p0.outNormal.x * lobbyDepth,
+      z: p0.outer.z + p0.outNormal.z * lobbyDepth,
+    };
+    const pt = closestPointInQuad(x, z, a, b, c, d);
+    const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestX = pt.x;
+      bestZ = pt.z;
+    }
+  }
+
+  // Also allow walking straight into the recessed Home-Plate Elevator cab doorway
   {
-    const ea = { x: -2.4, z: -14.0 };
-    const eb = { x: 2.4, z: -14.0 };
-    const ec = { x: 2.4, z: -6.2 };
-    const ed = { x: -2.4, z: -6.2 };
+    const ea = { x: -0.52, z: -8.2 };
+    const eb = { x: 0.52, z: -8.2 };
+    const ec = { x: 0.52, z: -5.85 };
+    const ed = { x: -0.52, z: -5.85 };
     const pt = closestPointInQuad(x, z, ea, eb, ec, ed);
     const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
     if (dSq < bestDistSq) {
