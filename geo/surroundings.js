@@ -8,16 +8,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  */
 export function buildSurroundings(scene) {
   const group = new THREE.Group();
-  const groundY = -6.6; // Safely below fieldY (-6.4)
+  const groundY = -6.34; // Covers excess outer corners of fieldPlane (-6.4) beyond 88m stadium perimeter
   const centerZ = -95;
 
-  // 1. Wide dark park ground ring strictly OUTSIDE the stadium (inner hole radius = 102m)
+  // 1. Wide dark park ground ring strictly OUTSIDE the stadium (inner hole radius = 88m)
   const parkGroundMat = new THREE.MeshStandardMaterial({
     color: 0x0c1016,
     roughness: 0.96,
     envMapIntensity: 0.15,
   });
-  const parkGround = new THREE.Mesh(new THREE.RingGeometry(102, 320, 64), parkGroundMat);
+  const parkGround = new THREE.Mesh(new THREE.RingGeometry(88, 320, 64), parkGroundMat);
   parkGround.rotation.x = -Math.PI / 2;
   parkGround.position.set(0, groundY, centerZ);
   parkGround.receiveShadow = true;
