@@ -21,10 +21,10 @@ export function createProceduralProbe(renderer) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height * 0.55);
 
-  // Lower hemisphere (warm concourse tile bounce)
+  // Lower hemisphere (cool blue-gray concourse mosaic tile bounce)
   const floorGrad = ctx.createLinearGradient(0, height * 0.5, 0, height);
-  floorGrad.addColorStop(0.0, '#787368');
-  floorGrad.addColorStop(1.0, '#3a3833');
+  floorGrad.addColorStop(0.0, '#4f5d73');
+  floorGrad.addColorStop(1.0, '#2a3342');
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, height * 0.5, width, height * 0.5);
 
