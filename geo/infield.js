@@ -639,17 +639,64 @@ export function buildInfield(scene, materials) {
       group.add(banner);
     }
 
-    // Scalloped arched canopy vault curving UPWARD (∩ shape) spanning across both inner & outer columns
+    // Scalloped arched canopy vault curving UPWARD (∩ shape) covering outer columns through full 3F stands
     if (i >= 1 && i <= 27) {
       const archR = len * 0.5;
-      const roofDepth = 11.4;
+      const roofDepth = 16.5;
       const archGeo = new THREE.CylinderGeometry(archR, archR, roofDepth, 12, 1, true, -Math.PI * 0.5, Math.PI);
       archGeo.rotateX(-Math.PI / 2); // +Z -> +Y (arches UPWARD)
       const arch = new THREE.Mesh(archGeo, canopyMat);
-      // (nx, nz) points INWARD toward the field; -nx/-nz points OUTWARD toward outer columns (-7.56m)
-      arch.position.set(midX - nx * 2.8, 10.1, midZ - nz * 2.8);
-      arch.lookAt(midX + nx * 10, 9.7, midZ + nz * 10);
+      // Centered near inner pillar (+0.2m) so 16.5m depth spans -8.05m (outer columns) to +8.45m (3F front)
+      arch.position.set(midX + nx * 0.2, 10.1, midZ + nz * 0.2);
+      arch.lookAt(midX + nx * 10, 9.9, midZ + nz * 10);
       group.add(arch);
+
+      const addRoofBar = (vA, vB, w = 0.14, h = 0.16) => {
+        const vec = new THREE.Vector3().subVectors(vB, vA);
+        const bLen = vec.length();
+        if (bLen < 0.05) return;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, bLen), materials.steelMat);
+        bar.position.copy(vA).addScaledVector(vec, 0.5);
+        bar.lookAt(vB);
+        group.add(bar);
+      };
+
+      // "米" shaped arched steel rib truss between inner & outer columns (Photo 4cbfa91f)
+      const yBase = 10.05;
+      const yPeak = 10.05 + archR * 0.72;
+      const vIn0 = new THREE.Vector3(a.x, yBase, a.z);
+      const vIn1 = new THREE.Vector3(b.x, yBase, b.z);
+      const vOut0 = new THREE.Vector3(p0.outer.x, yBase, p0.outer.z);
+      const vOut1 = new THREE.Vector3(p1.outer.x, yBase, p1.outer.z);
+      const vCenter = new THREE.Vector3(
+        (vIn0.x + vIn1.x + vOut0.x + vOut1.x) * 0.25,
+        yPeak,
+        (vIn0.z + vIn1.z + vOut0.z + vOut1.z) * 0.25
+      );
+      const vMidIn = new THREE.Vector3().addVectors(vIn0, vIn1).multiplyScalar(0.5).setY(yPeak);
+      const vMidOut = new THREE.Vector3().addVectors(vOut0, vOut1).multiplyScalar(0.5).setY(yPeak);
+      const vMid0 = new THREE.Vector3().addVectors(vIn0, vOut0).multiplyScalar(0.5);
+      const vMid1 = new THREE.Vector3().addVectors(vIn1, vOut1).multiplyScalar(0.5);
+
+      // X-diagonals + longitudinal ridge + transverse arch = "米"
+      addRoofBar(vIn0, vCenter, 0.13, 0.15);
+      addRoofBar(vCenter, vOut1, 0.13, 0.15);
+      addRoofBar(vIn1, vCenter, 0.13, 0.15);
+      addRoofBar(vCenter, vOut0, 0.13, 0.15);
+      addRoofBar(vMid0, vCenter, 0.12, 0.14);
+      addRoofBar(vCenter, vMid1, 0.12, 0.14);
+      addRoofBar(vMidIn, vCenter, 0.12, 0.14);
+      addRoofBar(vCenter, vMidOut, 0.12, 0.14);
+
+      // "H" cantilever steel frame extending forward over the 3F seating deck (+8.0m inward)
+      const cantLen = 8.0;
+      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, 10.55, a.z + nz * cantLen);
+      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, 10.55, b.z + nz * cantLen);
+      const vMidCant0 = new THREE.Vector3().lerpVectors(vIn0, vFront0, 0.5);
+      const vMidCant1 = new THREE.Vector3().lerpVectors(vIn1, vFront1, 0.5);
+      addRoofBar(vIn0, vFront0, 0.2, 0.32);
+      addRoofBar(vIn1, vFront1, 0.2, 0.32);
+      addRoofBar(vMidCant0, vMidCant1, 0.18, 0.26);
     }
 
     // Continue BOTH inner & outer 0.75m x 0.75m concrete pillars straight upward + top steel cross-beam (Photo 3889647f)
