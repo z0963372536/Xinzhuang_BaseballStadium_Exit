@@ -82,39 +82,43 @@ export function buildConcourse(scene, materials) {
       const ext1 = { x: p1.outer.x + p1.outNormal.x * 2.4, z: p1.outer.z + p1.outNormal.z * 2.4 };
 
       group.add(makeQuadMesh(p0.inner, p1.inner, mid1, mid0, ceilingHeight, ceilMat, true));
-      // Sloped safety-net skylight climbing from mid (y=4.5) up to outer shop wall (y=5.45)
-      group.add(
-        makeSlopedQuad(
-          { x: mid0.x, y: ceilingHeight, z: mid0.z },
-          { x: mid1.x, y: ceilingHeight, z: mid1.z },
-          { x: ext1.x, y: ceilingHeight + 0.95, z: ext1.z },
-          { x: ext0.x, y: ceilingHeight + 0.95, z: ext0.z },
-          netMat
-        )
-      );
 
-      // Sloped steel roof beams along the skylight edges + X-shaped cross-bracing (Photo 82c5a295)
-      const addSkylightBeam = (aPt, ay, bPt, by, w = 0.14, h = 0.2) => {
-        const sV = new THREE.Vector3(aPt.x, ay, aPt.z);
-        const eV = new THREE.Vector3(bPt.x, by, bPt.z);
-        const vec = new THREE.Vector3().subVectors(eV, sV);
-        const len = vec.length();
-        if (len < 0.05) return;
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), materials.steelMat);
-        beam.position.copy(sV).addScaledVector(vec, 0.5);
-        beam.lookAt(eV);
-        group.add(beam);
-      };
+      const isStairBay = i === 1 || i === 4 || i === 7 || i === 21 || i === 24 || i === 27;
+      if (!isStairBay) {
+        // Sloped safety-net skylight climbing from mid (y=4.5) up to outer shop wall (y=5.45)
+        group.add(
+          makeSlopedQuad(
+            { x: mid0.x, y: ceilingHeight, z: mid0.z },
+            { x: mid1.x, y: ceilingHeight, z: mid1.z },
+            { x: ext1.x, y: ceilingHeight + 0.95, z: ext1.z },
+            { x: ext0.x, y: ceilingHeight + 0.95, z: ext0.z },
+            netMat
+          )
+        );
 
-      const yLow = ceilingHeight - 0.08;
-      const yHigh = ceilingHeight + 0.87;
-      addSkylightBeam(mid0, yLow, ext0, yHigh, 0.16, 0.22);
-      addSkylightBeam(mid1, yLow, ext1, yHigh, 0.16, 0.22);
-      addSkylightBeam(mid0, yLow, mid1, yLow, 0.16, 0.22);
-      addSkylightBeam(ext0, yHigh, ext1, yHigh, 0.16, 0.22);
-      // X-bracing diagonals
-      addSkylightBeam(mid0, yLow, ext1, yHigh, 0.13, 0.18);
-      addSkylightBeam(mid1, yLow, ext0, yHigh, 0.13, 0.18);
+        // Sloped steel roof beams along the skylight edges + X-shaped cross-bracing (Photo 82c5a295)
+        const addSkylightBeam = (aPt, ay, bPt, by, w = 0.14, h = 0.2) => {
+          const sV = new THREE.Vector3(aPt.x, ay, aPt.z);
+          const eV = new THREE.Vector3(bPt.x, by, bPt.z);
+          const vec = new THREE.Vector3().subVectors(eV, sV);
+          const len = vec.length();
+          if (len < 0.05) return;
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), materials.steelMat);
+          beam.position.copy(sV).addScaledVector(vec, 0.5);
+          beam.lookAt(eV);
+          group.add(beam);
+        };
+
+        const yLow = ceilingHeight - 0.08;
+        const yHigh = ceilingHeight + 0.87;
+        addSkylightBeam(mid0, yLow, ext0, yHigh, 0.16, 0.22);
+        addSkylightBeam(mid1, yLow, ext1, yHigh, 0.16, 0.22);
+        addSkylightBeam(mid0, yLow, mid1, yLow, 0.16, 0.22);
+        addSkylightBeam(ext0, yHigh, ext1, yHigh, 0.16, 0.22);
+        // X-bracing diagonals
+        addSkylightBeam(mid0, yLow, ext1, yHigh, 0.13, 0.18);
+        addSkylightBeam(mid1, yLow, ext0, yHigh, 0.13, 0.18);
+      }
     } else {
       // Extend indoor solid ceiling +2.4m outward to cover Info Desk, G STORE, and connecting walls seamlessly
       const cExt0 = { x: p0.outer.x + p0.outNormal.x * 2.4, z: p0.outer.z + p0.outNormal.z * 2.4 };
