@@ -501,20 +501,27 @@ function createRecessedShopBooth(p0, p1, mats) {
   awning.rotation.x = 0.42;
   boothGroup.add(awning);
 
-  // 6. Blank vertical signboard + protruding circular lightbox mounted on the front outer pillar
+  // 6. Blank vertical signboard + protruding circular lightbox mounted cleanly on the front outer pillar
   const signPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.82, 2.6, 0.12),
+    new THREE.BoxGeometry(0.78, 2.55, 0.1),
     mats.signBlankMat
   );
-  signPanel.position.set(-bayLen * 0.5 + 0.1, 1.75, setback + 0.42);
+  signPanel.position.set(-bayLen * 0.5, 1.75, setback + 0.4);
   boothGroup.add(signPanel);
 
+  const shopBracket = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.12, 0.1),
+    mats.signBlankMat
+  );
+  shopBracket.position.set(-bayLen * 0.5 + 0.44, 2.65, setback + 0.4);
+  boothGroup.add(shopBracket);
+
   const roundBox = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.14, 24),
+    new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24),
     mats.roundLightMat
   );
   roundBox.rotation.z = Math.PI / 2;
-  roundBox.position.set(-bayLen * 0.5 + 0.65, 2.65, setback + 0.42);
+  roundBox.position.set(-bayLen * 0.5 + 0.72, 2.65, setback + 0.4);
   boothGroup.add(roundBox);
 
   return boothGroup;
@@ -1050,19 +1057,24 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   wbCtx.fillText('服務台', 128, 198);
   const wbTex = new THREE.CanvasTexture(wbCanvas);
   wbTex.colorSpace = THREE.SRGBColorSpace;
-  const wbFront = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.76, 0.6),
-    new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.5 })
-  );
-  wbFront.position.set(p1X, 2.65, 1.15 + 0.415);
-  infoGroup.add(wbFront);
+  const wbMat = new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.5 });
+  for (const [ox, oz, ry] of [
+    [0, 0.415, 0],
+    [0, -0.415, Math.PI],
+    [-p1Sign * 0.415, 0, -p1Sign * (Math.PI / 2)],
+  ]) {
+    const wbFace = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.6), wbMat);
+    wbFace.position.set(p1X + ox, 2.65, 1.15 + oz);
+    wbFace.rotation.y = ry;
+    infoGroup.add(wbFace);
+  }
 
-  // Mounting bracket + projecting circular cyan-blue "i" lightbox clear of the pillar
+  // Mounting bracket + projecting circular cyan-blue "i" lightbox hugging the pillar cleanly
   const iBracket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.14, 0.14),
+    new THREE.BoxGeometry(0.18, 0.14, 0.14),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
   );
-  iBracket.position.set(p1X + p1Sign * 0.48, 2.65, 1.15);
+  iBracket.position.set(p1X + p1Sign * 0.46, 2.65, 1.15);
   infoGroup.add(iBracket);
 
   const iDiscCanvas = document.createElement('canvas');
@@ -1090,7 +1102,7 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     [iEdgeMat, iFaceMat, iFaceMat]
   );
   iRing.rotation.z = Math.PI / 2;
-  iRing.position.set(p1X + p1Sign * 0.82, 2.65, 1.15);
+  iRing.position.set(p1X + p1Sign * 0.72, 2.65, 1.15);
   infoGroup.add(iRing);
 
   // Red-and-white standing AED station in front of 左3 pillar (p0)
