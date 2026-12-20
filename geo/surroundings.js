@@ -464,6 +464,47 @@ export function buildSurroundings(scene) {
     group.add(wall);
   }
 
+  // 5e. Dense Hexing St. (和興街) 4-5F shophouses + taller 12F landmark apartment on 3B side (Photo 96899aad)
+  const hexingWallMat = new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.9 });
+  const hexingWinMat = new THREE.MeshStandardMaterial({
+    color: 0xfde68a,
+    emissive: new THREE.Color(0xf59e0b),
+    emissiveIntensity: 0.42,
+    roughness: 0.5,
+  });
+  const hexingBlocks = [
+    // [x, z, width(z-span), depth, height, rotY, hasRooftop, winCount]
+    [-124, -18, 22, 14, 15, -0.24, false, 2],
+    [-132, -44, 24, 15, 26, -0.24, true, 4],   // Taller ~8F apartment block
+    [-136, -72, 26, 14, 14, -0.24, false, 2],
+    [-142, -108, 32, 18, 36, -0.22, true, 6],  // Iconic ~12F landmark apartment (Photo 96899aad right)
+    [-148, -144, 26, 14, 16, -0.2, false, 2],
+    [-146, -174, 22, 15, 22, -0.15, true, 3],
+  ];
+  for (const [hx, hz, hw, hd, hh, hRot, hasTop, wCount] of hexingBlocks) {
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(hd, hh, hw), hexingWallMat);
+    blk.position.set(hx, groundY + hh * 0.5, hz);
+    blk.rotation.y = hRot;
+    group.add(blk);
+
+    if (hasTop) {
+      const penthouse = new THREE.Mesh(new THREE.BoxGeometry(hd * 0.45, 3.2, hw * 0.35), hexingWallMat);
+      penthouse.position.set(hx, groundY + hh + 1.6, hz);
+      penthouse.rotation.y = hRot;
+      group.add(penthouse);
+    }
+
+    // Sparse late-night apartment windows facing the stadium (+X)
+    for (let w = 0; w < wCount; w++) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.6), hexingWinMat);
+      const wy = groundY + hh * (0.28 + ((w * 0.17) % 0.58));
+      const wzOff = ((w % 3) - 1) * (hw * 0.25);
+      win.position.set(hx + hd * 0.51, wy, hz + wzOff);
+      win.rotation.y = Math.PI / 2 + hRot;
+      group.add(win);
+    }
+  }
+
   // 6. Distant city skyline silhouettes around the outer perimeter (radius 165-205m)
   const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0d121b, roughness: 0.92 });
   const winMat = new THREE.MeshStandardMaterial({
