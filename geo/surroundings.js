@@ -375,12 +375,18 @@ export function buildSurroundings(scene) {
   const startIdx = 4;
   const endIdx = 13;
 
-  // Connecting bridge from concourse outer edge (bay 4-5, y=0) out to ramp landing
+  // Connecting bridge from exterior wall (outside bay 3/4, d=4.5m) out to ramp landing
   const pBridge = PILLAR_PAIRS[startIdx];
-  const brStart = new THREE.Vector3(pBridge.outer.x, -0.12, pBridge.outer.z);
+  const brStartDist = 4.5;
+  const brY = -0.18;
+  const brStart = new THREE.Vector3(
+    pBridge.outer.x + pBridge.outNormal.x * brStartDist,
+    brY,
+    pBridge.outer.z + pBridge.outNormal.z * brStartDist
+  );
   const brEnd = new THREE.Vector3(
     pBridge.outer.x + pBridge.outNormal.x * rampOffset,
-    -0.12,
+    brY,
     pBridge.outer.z + pBridge.outNormal.z * rampOffset
   );
   const brLen = brStart.distanceTo(brEnd);
@@ -389,14 +395,14 @@ export function buildSurroundings(scene) {
   brDeck.lookAt(brEnd);
   group.add(brDeck);
 
-  // Sloping ramp segments from bay 4 (y=0) down to bay 13 (groundY = -6.34)
+  // Sloping ramp segments from bay 4 (y=-0.18) down to bay 13 (groundY = -6.34)
   for (let i = startIdx; i < endIdx; i++) {
     const pA = PILLAR_PAIRS[i];
     const pB = PILLAR_PAIRS[i + 1];
     const tA = (i - startIdx) / (endIdx - startIdx);
     const tB = (i + 1 - startIdx) / (endIdx - startIdx);
-    const yA = THREE.MathUtils.lerp(-0.12, groundY + 0.15, tA);
-    const yB = THREE.MathUtils.lerp(-0.12, groundY + 0.15, tB);
+    const yA = THREE.MathUtils.lerp(brY, groundY + 0.15, tA);
+    const yB = THREE.MathUtils.lerp(brY, groundY + 0.15, tB);
 
     const aPos = new THREE.Vector3(
       pA.outer.x + pA.outNormal.x * rampOffset,
