@@ -425,6 +425,34 @@ export function buildSurroundings(scene) {
     }
   }
 
+  // 5d. 1F Ground-level concrete substructure under 2F concourse & outer shop buildings
+  //     Prevents the 2F concourse/booths (at y=0) from appearing to float above groundY (-6.34)
+  const baseWallMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.92 });
+  const baseH = -groundY + 0.1;
+  for (let i = 0; i < PILLAR_PAIRS.length - 1; i++) {
+    const p0 = PILLAR_PAIRS[i];
+    const p1 = PILLAR_PAIRS[i + 1];
+    // Match outer building projection depth so 1F wall supports booths & concourse edge
+    const depth =
+      i === 3 || i === 25
+        ? 10.4
+        : i >= 13 && i <= 15
+          ? 5.2
+          : i === 9 || i === 19
+            ? 5.8
+            : i === 8 || i === 10 || i === 18 || i === 20
+              ? 4.4
+              : 2.8;
+
+    const a = new THREE.Vector3(p0.outer.x + p0.outNormal.x * depth, 0, p0.outer.z + p0.outNormal.z * depth);
+    const b = new THREE.Vector3(p1.outer.x + p1.outNormal.x * depth, 0, p1.outer.z + p1.outNormal.z * depth);
+    const segLen = a.distanceTo(b) + 0.4;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.6, baseH, segLen), baseWallMat);
+    wall.position.set((a.x + b.x) * 0.5, groundY + baseH * 0.5, (a.z + b.z) * 0.5);
+    wall.lookAt(b.x, groundY + baseH * 0.5, b.z);
+    group.add(wall);
+  }
+
   // 6. Distant city skyline silhouettes around the outer perimeter (radius 165-205m)
   const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0d121b, roughness: 0.92 });
   const winMat = new THREE.MeshStandardMaterial({
