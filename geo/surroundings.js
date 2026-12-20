@@ -167,6 +167,71 @@ export function buildSurroundings(scene) {
   }
   group.add(towerGroup);
 
+  // 5b. Xinzhuang Civil Sports Center (新莊國民運動中心) with its iconic sweeping skywalk ramp
+  //     Located southeast of 1st-base / Scenic Lake (visible from B1-B6 outer concourse)
+  const scGroup = new THREE.Group();
+  scGroup.position.set(86, groundY, -6);
+  scGroup.rotation.y = -Math.PI * 0.62;
+
+  const scWallMat = new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.86 });
+  const scGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x121d2b,
+    roughness: 0.2,
+    metalness: 0.65,
+  });
+  const scRoofGrassMat = new THREE.MeshStandardMaterial({ color: 0x162b1c, roughness: 0.9 });
+  const scLobbyGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: new THREE.Color(0xfbbf24),
+    emissiveIntensity: 0.35,
+    roughness: 0.5,
+  });
+
+  // Sweeping arched/sloped skywalk roof shell (rises from left ramp up to right main block)
+  const rampShape = new THREE.Shape();
+  rampShape.moveTo(-34, 0);
+  rampShape.lineTo(-34, 2.2);
+  rampShape.quadraticCurveTo(-6, 13.5, 24, 15.2);
+  rampShape.lineTo(32, 15.2);
+  rampShape.lineTo(32, 13.6);
+  rampShape.quadraticCurveTo(-4, 11.8, -32, 0.8);
+  rampShape.lineTo(-32, 0);
+  const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 18, bevelEnabled: false });
+  rampGeo.translate(0, 0, -9);
+  const rampRoof = new THREE.Mesh(rampGeo, scWallMat);
+  scGroup.add(rampRoof);
+
+  // Subtle green grass strip along the upper skywalk roof
+  const grassRamp = new THREE.Mesh(new THREE.BoxGeometry(46, 0.35, 14), scRoofGrassMat);
+  grassRamp.position.set(-4, 10.6, 0);
+  grassRamp.rotation.z = 0.24;
+  scGroup.add(grassRamp);
+
+  // Lower & mid recessed concrete volumes + dark glass window bands under the skywalk
+  const lowerHall = new THREE.Mesh(new THREE.BoxGeometry(34, 6.8, 16), scWallMat);
+  lowerHall.position.set(-6, 3.4, 0);
+  scGroup.add(lowerHall);
+
+  const upperHall = new THREE.Mesh(new THREE.BoxGeometry(28, 12.6, 16.5), scWallMat);
+  upperHall.position.set(14, 6.3, 0);
+  scGroup.add(upperHall);
+
+  // Dark curtain-wall glass bands + dim late-night lobby windows
+  const glassBand = new THREE.Mesh(new THREE.BoxGeometry(52, 3.4, 16.8), scGlassMat);
+  glassBand.position.set(2, 4.2, 0);
+  scGroup.add(glassBand);
+
+  const dimWindow = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 2.2), scLobbyGlowMat);
+  dimWindow.position.set(12, 2.4, 8.45);
+  scGroup.add(dimWindow);
+
+  // Tall right-side stairwell tower (Signature vertical feature in Photo 3d7c6bbc)
+  const stairTower = new THREE.Mesh(new THREE.BoxGeometry(9.5, 17.5, 19), scWallMat);
+  stairTower.position.set(26, 8.75, 0.5);
+  scGroup.add(stairTower);
+
+  group.add(scGroup);
+
   // 6. Distant city skyline silhouettes around the outer perimeter (radius 165-205m)
   const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0d121b, roughness: 0.92 });
   const winMat = new THREE.MeshStandardMaterial({
