@@ -40,4 +40,5 @@
 | `g-shield.jpg` | 商店牆面盾牌標誌貼圖 | `geo/booths.js` |
 | `g-store.png` | 商店招牌 / 標誌貼圖 | `geo/booths.js` |
 | `g-logo-white.png` | 球場草皮 / 場內白色隊徽 | `geo/infield.js` |
-| `white-paint-tex.jpg` | 柱子與大廳天花板非純白油性漆貼圖（Nano Banana 生成） | `stadium.js`、`geo/concourse.js` |
+| `white-paint-tex.jpg` | 柱子與大廳天花板非純白油性漆貼圖（Nano Banana 生成） | `stadium.js`、`geo/concourse.js`、`geo/booths.js` |
+| `night-sky-new-moon.jpg` | 新月（無月亮）暗夜星空背景貼圖（Nano Banana 生成） | `stadium.js` |

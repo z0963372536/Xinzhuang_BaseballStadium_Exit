@@ -45,8 +45,14 @@ async function init() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x03050a); // Deep blackout night sky (Photo 0fae0165)
-  scene.fog = new THREE.FogExp2(0x03050a, 0.0082);
+  scene.background = new THREE.Color(0x020308); // Deep new-moon night sky fallback
+  scene.backgroundIntensity = 0.78;
+  new THREE.TextureLoader().load('/assets/night-sky-new-moon.jpg', (skyTex) => {
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    scene.background = skyTex;
+  });
+  scene.fog = new THREE.FogExp2(0x020308, 0.0085);
 
   // Environment reflection probe
   scene.environment = createProceduralProbe(renderer);
