@@ -15,11 +15,12 @@ export function buildConcourse(scene, materials) {
   const ceilMat = new THREE.MeshStandardMaterial({
     map: materials.ceilingPaintTex || null,
     color: materials.ceilingPaintTex ? 0xffffff : 0xcdcbc2,
-    roughness: 0.34,
-    metalness: 0.06,
+    roughness: 0.45,
+    metalness: 0.0,
+    envMapIntensity: 0.0,
     emissiveMap: materials.ceilingPaintTex || null,
-    emissive: new THREE.Color(0xc8d0dc),
-    emissiveIntensity: 0.16,
+    emissive: new THREE.Color(0xc2ccdc),
+    emissiveIntensity: 0.24,
     side: THREE.DoubleSide,
   });
 
