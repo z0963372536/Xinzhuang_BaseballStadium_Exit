@@ -491,7 +491,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }
     if (ui.fadeEl) {
       setTimeout(() => {
-        ui.fadeEl.classList.toggle('fail', !correct);
         ui.fadeEl.classList.add('active');
       }, choseForward ? 0 : 450);
     }
@@ -517,10 +516,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       } else {
         state.mistakes += 1;
         state.inning = 1;
-        showToast(
-          choseForward ? '場內其實有異變！退回第 1 局' : '其實沒有異變！退回第 1 局',
-          true
-        );
         setupRound(false);
         playElevatorDing();
       }
