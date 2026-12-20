@@ -210,40 +210,23 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   function spawnAnomaly(wing) {
     const isRight = wing === 'right';
     const midBay = isRight ? 20 : 9;
-    const farBay = isRight ? 26 : 3;
     const pMid = PILLAR_PAIRS[midBay];
-    const pFar = PILLAR_PAIRS[farBay];
     const midPos = {
       x: (pMid.inner.x + pMid.outer.x) * 0.5,
       z: (pMid.inner.z + pMid.outer.z) * 0.5,
     };
-    const farPos = {
-      x: (pFar.inner.x + pFar.outer.x) * 0.5,
-      z: (pFar.inner.z + pFar.outer.z) * 0.5,
-    };
 
     const anomalyPool = [
       'red_lights',
-      'giant_baseball',
-      'shadow_figure',
-      'floating_chairs',
-      'blood_puddle',
-      'glowing_eyes',
       'flipped_signs',
-      'blinding_tower',
       'blue_power_scoreboard',
       'blackout_elevator',
     ];
     const pick = anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
 
-    // Global / center-field anomalies count for BOTH sides; wing-specific anomalies only count on their own side
-    const isCenterAnomaly =
-      pick === 'red_lights' ||
-      pick === 'flipped_signs' ||
-      pick === 'blue_power_scoreboard' ||
-      pick === 'blackout_elevator';
-    state.anomalyScope = isCenterAnomaly ? 'center' : wing;
+    // All remaining anomalies are global / center-field anomalies
+    state.anomalyScope = 'center';
 
     if (pick === 'red_lights') {
       materials.lightStripMat.color.setHex(0xff1e2d);
@@ -251,86 +234,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       anomalyPointLight.intensity = 10;
       anomalyPointLight.distance = 26;
       anomalyPointLight.position.set(midPos.x, 3.6, midPos.z);
-    } else if (pick === 'giant_baseball') {
-      const ball = new THREE.Mesh(
-        new THREE.SphereGeometry(1.55, 24, 24),
-        new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.55 })
-      );
-      ball.position.set(midPos.x, 2.0, midPos.z);
-      ball.userData.floatBase = 2.0;
-      anomalyGroup.add(ball);
-      anomalyPointLight.color.setHex(0xffffff);
-      anomalyPointLight.intensity = 4;
-      anomalyPointLight.distance = 12;
-      anomalyPointLight.position.set(midPos.x, 3.6, midPos.z);
-    } else if (pick === 'shadow_figure') {
-      const fig = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: 0x050608 });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.55, 12), mat);
-      body.position.y = 0.85;
-      fig.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), mat);
-      head.position.y = 1.82;
-      fig.add(head);
-      // Glowing white eyes
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      for (const ex of [-0.07, 0.07]) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
-        eye.position.set(ex, 1.84, 0.18);
-        fig.add(eye);
-      }
-      fig.position.set(farPos.x, 0, farPos.z);
-      fig.lookAt(0, 1.65, -16.2);
-      fig.userData.isShadowFigure = true;
-      anomalyGroup.add(fig);
-    } else if (pick === 'floating_chairs') {
-      const chairMat = new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.45 });
-      for (let k = 0; k < 5; k++) {
-        const p = PILLAR_PAIRS[isRight ? 18 + k * 2 : 11 - k * 2];
-        const cx = (p.inner.x + p.outer.x) * 0.5;
-        const cz = (p.inner.z + p.outer.z) * 0.5;
-        const chair = new THREE.Group();
-        const seatPan = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.44), chairMat);
-        chair.add(seatPan);
-        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.07), chairMat);
-        backrest.position.set(0, 0.24, -0.19);
-        backrest.rotation.x = -0.16;
-        chair.add(backrest);
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), chairMat);
-        leg.position.set(0, -0.14, 0);
-        chair.add(leg);
-
-        chair.position.set(cx, 2.25 + (k % 2) * 0.35, cz);
-        chair.rotation.set(0.22, k * 1.1, 0.15);
-        chair.userData.floatBase = chair.position.y;
-        anomalyGroup.add(chair);
-      }
-    } else if (pick === 'blood_puddle') {
-      const puddle = new THREE.Mesh(
-        new THREE.CircleGeometry(2.3, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0x6b0505,
-          roughness: 0.12,
-          metalness: 0.2,
-          transparent: true,
-          opacity: 0.9,
-        })
-      );
-      puddle.rotation.x = -Math.PI / 2;
-      puddle.position.set(midPos.x, 0.015, midPos.z);
-      anomalyGroup.add(puddle);
-    } else if (pick === 'glowing_eyes') {
-      const pStair = PILLAR_PAIRS[isRight ? 21 : 7];
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
-      for (let k = 0; k < 6; k++) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
-        eye.position.set(
-          pStair.outer.x + (k - 2.5) * 0.35,
-          1.35 + (k % 2) * 0.18,
-          pStair.outer.z
-        );
-        anomalyGroup.add(eye);
-      }
     } else if (pick === 'flipped_signs') {
       if (groups.pillars) {
         groups.pillars.traverse((obj) => {
@@ -339,12 +242,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           }
         });
       }
-    } else if (pick === 'blinding_tower') {
-      const pEnd = PILLAR_PAIRS[isRight ? 29 : 0];
-      anomalyPointLight.color.setHex(0xe0f2fe);
-      anomalyPointLight.intensity = 45;
-      anomalyPointLight.distance = 55;
-      anomalyPointLight.position.set(pEnd.outer.x, 12, pEnd.outer.z);
     } else if (pick === 'blue_power_scoreboard') {
       if (groups.infield?.userData.sbScreenMat) {
         const m = groups.infield.userData.sbScreenMat;
@@ -748,20 +645,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         }
         // Brighten the pre-created open elevator cab beacon so it shines down the dark concourse without shader hitch
         elevBeacon.intensity = 9;
-      }
-
-      // Animate floating anomalies
-      for (const child of anomalyGroup.children) {
-        if (child.userData.floatBase !== undefined) {
-          child.position.y = child.userData.floatBase + Math.sin(nowSec * 2.2) * 0.14;
-          child.rotation.y += dt * 0.45;
-        }
-        if (child.userData.isShadowFigure) {
-          const p = player.getPosition();
-          if (Math.hypot(p.x - child.position.x, p.z - child.position.z) < 7.5) {
-            child.visible = false;
-          }
-        }
       }
 
       // Track which wing the player is exploring
