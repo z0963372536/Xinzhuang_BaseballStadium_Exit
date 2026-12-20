@@ -1123,6 +1123,54 @@ function createRight23Bay(p0, p1, materials) {
   upperLintel.position.set(0, 3.775, wallZ);
   bGroup.add(upperLintel);
 
+  // Enclosed 4.2m-deep interior corridor behind the 右3 doorway (blocks view outside, Photo 629caa64)
+  const corrW = bayLen * 0.28 + 0.35;
+  const corrX = -p0Sign * (bayLen * 0.36);
+  const corrDepth = 4.2;
+  const corrH = 3.05;
+  const corrMat = new THREE.MeshStandardMaterial({ color: 0xc9c8c2, roughness: 0.85 });
+
+  for (const side of [-1, 1]) {
+    const sWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, corrH, corrDepth), corrMat);
+    sWall.position.set(corrX + side * (corrW * 0.5), corrH * 0.5, wallZ - corrDepth * 0.5);
+    bGroup.add(sWall);
+  }
+  const corrCeil = new THREE.Mesh(new THREE.BoxGeometry(corrW, 0.16, corrDepth), corrMat);
+  corrCeil.position.set(corrX, corrH, wallZ - corrDepth * 0.5);
+  bGroup.add(corrCeil);
+  const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(corrW, 0.04, corrDepth), materials.floorMat);
+  corrFloor.position.set(corrX, 0.01, wallZ - corrDepth * 0.5);
+  bGroup.add(corrFloor);
+
+  // Back wall closing the corridor + recessed door + glowing green emergency exit sign + fire extinguisher
+  const backCorrWall = new THREE.Mesh(new THREE.BoxGeometry(corrW + 0.2, corrH, 0.22), corrMat);
+  backCorrWall.position.set(corrX, corrH * 0.5, wallZ - corrDepth);
+  bGroup.add(backCorrWall);
+
+  const backDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 2.15, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x3a414b, roughness: 0.5, metalness: 0.4 })
+  );
+  backDoor.position.set(corrX, 1.075, wallZ - corrDepth + 0.12);
+  bGroup.add(backDoor);
+
+  const exitSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.18, 0.05),
+    new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: new THREE.Color(0x22c55e),
+      emissiveIntensity: 0.85,
+      roughness: 0.3,
+    })
+  );
+  exitSign.position.set(corrX, 2.42, wallZ - corrDepth + 0.13);
+  bGroup.add(exitSign);
+
+  const extMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4 });
+  const extBody = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 10), extMat);
+  extBody.position.set(corrX + corrW * 0.34, 0.25, wallZ - corrDepth + 0.24);
+  bGroup.add(extBody);
+
   const blueBand = new THREE.Mesh(new THREE.BoxGeometry(mainWallW + 0.02, 0.72, 0.26), blueBandMat);
   blueBand.position.set(mainWallX, 2.52, wallZ + 0.01);
   bGroup.add(blueBand);
