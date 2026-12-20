@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PILLAR_PAIRS } from './layout.js';
 
 /**
  * Builds the nighttime Xinzhuang Sports Park surroundings strictly OUTSIDE the stadium:
@@ -351,6 +352,78 @@ export function buildSurroundings(scene) {
   scGroup.add(stairTower);
 
   group.add(scGroup);
+
+  // 5c. 3rd-Base Exterior Pedestrian Ramp & Connecting Bridge (Photo 532e454f)
+  //     Connects 2F concourse near bay 4 (y=0) out 11.5m and slopes down to groundY (-6.34) toward Home Plate
+  const rampDeckMat = new THREE.MeshStandardMaterial({ color: 0x5d646e, roughness: 0.85 });
+  const rampPierMat = new THREE.MeshStandardMaterial({ color: 0x484e57, roughness: 0.88 });
+  const rampRailMat = new THREE.MeshStandardMaterial({ color: 0x8b939e, roughness: 0.45, metalness: 0.5 });
+
+  const rampOffset = 11.5;
+  const rampHalfW = 2.4;
+  const startIdx = 4;
+  const endIdx = 13;
+
+  // Connecting bridge from concourse outer edge (bay 4-5, y=0) out to ramp landing
+  const pBridge = PILLAR_PAIRS[startIdx];
+  const brStart = new THREE.Vector3(pBridge.outer.x, -0.12, pBridge.outer.z);
+  const brEnd = new THREE.Vector3(
+    pBridge.outer.x + pBridge.outNormal.x * rampOffset,
+    -0.12,
+    pBridge.outer.z + pBridge.outNormal.z * rampOffset
+  );
+  const brLen = brStart.distanceTo(brEnd);
+  const brDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.28, brLen), rampDeckMat);
+  brDeck.position.copy(brStart).add(brEnd).multiplyScalar(0.5);
+  brDeck.lookAt(brEnd);
+  group.add(brDeck);
+
+  // Sloping ramp segments from bay 4 (y=0) down to bay 13 (groundY = -6.34)
+  for (let i = startIdx; i < endIdx; i++) {
+    const pA = PILLAR_PAIRS[i];
+    const pB = PILLAR_PAIRS[i + 1];
+    const tA = (i - startIdx) / (endIdx - startIdx);
+    const tB = (i + 1 - startIdx) / (endIdx - startIdx);
+    const yA = THREE.MathUtils.lerp(-0.12, groundY + 0.15, tA);
+    const yB = THREE.MathUtils.lerp(-0.12, groundY + 0.15, tB);
+
+    const aPos = new THREE.Vector3(
+      pA.outer.x + pA.outNormal.x * rampOffset,
+      yA,
+      pA.outer.z + pA.outNormal.z * rampOffset
+    );
+    const bPos = new THREE.Vector3(
+      pB.outer.x + pB.outNormal.x * rampOffset,
+      yB,
+      pB.outer.z + pB.outNormal.z * rampOffset
+    );
+
+    const segLen = aPos.distanceTo(bPos) + 0.15;
+    const segDeck = new THREE.Mesh(new THREE.BoxGeometry(rampHalfW * 2, 0.3, segLen), rampDeckMat);
+    segDeck.position.copy(aPos).add(bPos).multiplyScalar(0.5);
+    segDeck.lookAt(bPos);
+    group.add(segDeck);
+
+    // Side safety railings along both edges of each ramp segment
+    for (const side of [-1, 1]) {
+      const rOffX = pA.outNormal.x * (side * (rampHalfW - 0.12));
+      const rOffZ = pA.outNormal.z * (side * (rampHalfW - 0.12));
+      const rA = new THREE.Vector3(aPos.x + rOffX, yA + 0.95, aPos.z + rOffZ);
+      const rB = new THREE.Vector3(bPos.x + rOffX, yB + 0.95, bPos.z + rOffZ);
+      const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, segLen), rampRailMat);
+      rBar.position.copy(rA).add(rB).multiplyScalar(0.5);
+      rBar.lookAt(rB);
+      group.add(rBar);
+    }
+
+    // Concrete support piers every 2 bays
+    if ((i - startIdx) % 2 === 0 && yA > groundY + 0.6) {
+      const pierH = yA - groundY;
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.65, pierH, 0.65), rampPierMat);
+      pier.position.set(aPos.x, groundY + pierH * 0.5, aPos.z);
+      group.add(pier);
+    }
+  }
 
   // 6. Distant city skyline silhouettes around the outer perimeter (radius 165-205m)
   const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0d121b, roughness: 0.92 });
