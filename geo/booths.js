@@ -85,6 +85,8 @@ export function buildBooths(scene, materials) {
     const p1 = PILLAR_PAIRS[bayIdx + 1];
     if (!p0 || !p1) continue;
 
+    // Place each shop's pillar signboard on the pillar NOT occupied by an adjacent under-stair kiosk
+    const useP1 = bayIdx === 8 || bayIdx === 25;
     const booth = createRecessedShopBooth(p0, p1, {
       whiteTileWallMat,
       awningMat,
@@ -96,7 +98,7 @@ export function buildBooths(scene, materials) {
       roundLightMat,
       concreteMat: materials.concreteMat,
       steelMat: materials.steelMat,
-    });
+    }, useP1);
     group.add(booth);
   }
 
@@ -326,7 +328,7 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   return kGroup;
 }
 
-function createRecessedShopBooth(p0, p1, mats) {
+function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   const boothGroup = new THREE.Group();
 
   const dx = p1.outer.x - p0.outer.x;
@@ -510,19 +512,25 @@ function createRecessedShopBooth(p0, p1, mats) {
   awning.rotation.x = 0.42;
   boothGroup.add(awning);
 
-  // 6. Vertical signboard + projecting circular lightbox mounted on the concourse-facing (+Z) side of the outer pillar (z = setback)
+  // 6. Vertical signboard + projecting circular lightbox mounted on the free outer pillar (p0 or p1)
+  const ux = -nz;
+  const uz = nx;
+  const targetP = useP1 ? p1 : p0;
+  const pSign = ((targetP.outer.x - midX) * ux + (targetP.outer.z - midZ) * uz) >= 0 ? 1 : -1;
+  const signPillarX = pSign * (bayLen * 0.5);
+
   const signPanel = new THREE.Mesh(
     new THREE.BoxGeometry(0.76, 2.55, 0.08),
     mats.signBlankMat
   );
-  signPanel.position.set(-bayLen * 0.5, 1.75, setback + 0.41);
+  signPanel.position.set(signPillarX, 1.75, setback + 0.41);
   boothGroup.add(signPanel);
 
   const shopBracket = new THREE.Mesh(
     new THREE.BoxGeometry(0.1, 0.12, 0.24),
     mats.signBlankMat
   );
-  shopBracket.position.set(-bayLen * 0.5, 2.65, setback + 0.52);
+  shopBracket.position.set(signPillarX, 2.65, setback + 0.52);
   boothGroup.add(shopBracket);
 
   const roundBox = new THREE.Mesh(
@@ -530,7 +538,7 @@ function createRecessedShopBooth(p0, p1, mats) {
     mats.roundLightMat
   );
   roundBox.rotation.z = Math.PI / 2;
-  roundBox.position.set(-bayLen * 0.5, 2.65, setback + 0.76);
+  roundBox.position.set(signPillarX, 2.65, setback + 0.76);
   boothGroup.add(roundBox);
 
   return boothGroup;

@@ -69,7 +69,16 @@ export function buildConcourse(scene, materials) {
     }
 
     // 1b. Extend mosaic floor outward (+11.2m under 11-12 deep tiled building, +6.5m at grand entrance 13-15, +6.2m at 5-6 gate bays, +4.6m under recessed shops, +3.0m elsewhere)
-    const extDist = (i === 3 || i === 25) ? 11.2 : (i >= 13 && i <= 15) ? 6.5 : (i === 9 || i === 19) ? 6.2 : (i === 12 || i === 18) ? 4.6 : 3.0;
+    const extDist =
+      i === 3 || i === 25
+        ? 11.2
+        : i >= 13 && i <= 15
+          ? 6.5
+          : i === 9 || i === 19
+            ? 6.2
+            : i === 8 || i === 10 || i === 12 || i === 18 || i === 20
+              ? 4.6
+              : 3.0;
     const ext0 = { x: p0.outer.x + p0.outNormal.x * extDist, z: p0.outer.z + p0.outNormal.z * extDist };
     const ext1 = { x: p1.outer.x + p1.outNormal.x * extDist, z: p1.outer.z + p1.outNormal.z * extDist };
     group.add(makePlanarFloorQuad(p0.outer, p1.outer, ext1, ext0, 0, materials.floorMat, unitUvScale));
@@ -385,7 +394,9 @@ function makePlanarFloorQuad(a, b, c, d, y, mat, uvScale) {
   const [ud, vd] = proj(d);
 
   const uvs = new Float32Array([ua, va, ub, vb, uc, vc, ud, vd]);
-  const indices = [0, 3, 1, 1, 3, 2];
+  // Ensure triangle winding always faces +Y (upward) on both Left and Right wings
+  const crossY = (b.z - a.z) * (d.x - a.x) - (b.x - a.x) * (d.z - a.z);
+  const indices = crossY >= 0 ? [0, 3, 1, 1, 3, 2] : [0, 1, 3, 1, 2, 3];
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
