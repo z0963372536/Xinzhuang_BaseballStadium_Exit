@@ -225,15 +225,18 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
 
   const sKnee = sFoot + topSign * ((baseH / totalRise) * runLen);
   const sMeet = sFoot + topSign * ((yAwning / totalRise) * runLen);
-  const sOuterEnd = sTop + topSign * 0.75; // extends under the top landing toward the pillar
+  // Extend booth & counter all the way to the adjacent pillar (Photo d8d2763b)
+  const sOuterEnd = topSign * Math.max(runLen * 0.5 + 0.75, baySpan * 0.5 - 0.36);
 
   const w = Math.abs(sOuterEnd - sMeet);
-  const d = 1.65;
+  const d = 1.85;
+  const counterD = 0.62; // Half-depth front counter leaving standing workspace behind it
+  const frontCounterZ = d * 0.5 - counterD * 0.5;
   const bodyCenter = (sOuterEnd + sMeet) * 0.5;
 
-  // Matte black lower counter body
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, baseH, d), mats.counterBaseMat);
-  base.position.set(bodyCenter, baseH / 2, 0);
+  // Matte black lower front counter body (half-depth so staff can stand behind it)
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, baseH, counterD), mats.counterBaseMat);
+  base.position.set(bodyCenter, baseH / 2, frontCounterZ);
   kGroup.add(base);
 
   // Extended horizontal + sloped matte-black skirt matching exact stair foot & slope
@@ -244,8 +247,8 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   skirtShape.lineTo(sMeet, baseH);
   skirtShape.closePath();
 
-  const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, { depth: d, bevelEnabled: false });
-  skirtGeo.translate(0, 0, -d * 0.5);
+  const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, { depth: counterD, bevelEnabled: false });
+  skirtGeo.translate(0, 0, frontCounterZ - counterD * 0.5);
   const skirtMesh = new THREE.Mesh(skirtGeo, mats.counterBaseMat);
   kGroup.add(skirtMesh);
 
@@ -273,18 +276,18 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   triBack.position.set(0, 0, d * 0.44);
   kGroup.add(triBack);
 
-  // Warm walnut wood upper counter rim + interior wood back panel
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.24, d + 0.08), mats.walnutMat);
-  counter.position.set(bodyCenter, baseH + 0.12, 0);
+  // Warm walnut wood front counter rim (staff stand behind it in front of backPanel)
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.24, counterD + 0.08), mats.walnutMat);
+  counter.position.set(bodyCenter, baseH + 0.12, frontCounterZ);
   kGroup.add(counter);
 
-  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 1.35, 0.08), mats.walnutMat);
-  backPanel.position.set(bodyCenter, baseH + 0.24 + 0.67, -d * 0.46);
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 2.35, 0.08), mats.walnutMat);
+  backPanel.position.set(bodyCenter, 1.175, -d * 0.46);
   kGroup.add(backPanel);
 
   // Stair-side vertical wood divider wall closing off the view under the stairs (Photo 789b0648)
-  const sideWoodWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.45, d - 0.1), mats.walnutMat);
-  sideWoodWall.position.set(sMeet - topSign * 0.05, baseH + 0.24 + 0.72, 0);
+  const sideWoodWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.35, d - 0.1), mats.walnutMat);
+  sideWoodWall.position.set(sMeet - topSign * 0.05, 1.175, 0);
   kGroup.add(sideWoodWall);
 
   // Thin black steel corner posts supporting the canopy
@@ -305,10 +308,11 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   fascia.position.set(bodyCenter, 2.32, d * 0.5 + 0.12);
   kGroup.add(fascia);
 
-  // Small blank square glowing lightbox on the stair-side corner of the awning
-  const sqBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.1), mats.roundLightMat);
-  sqBox.position.set(sMeet - topSign * 0.15, 2.25, d * 0.5 + 0.16);
-  kGroup.add(sqBox);
+  // Circular glowing lightbox on the stair-side corner of the awning (Photo d8d2763b)
+  const roundSign = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 24), mats.roundLightMat);
+  roundSign.rotation.x = Math.PI / 2;
+  roundSign.position.set(sMeet - topSign * 0.15, 2.25, d * 0.5 + 0.16);
+  kGroup.add(roundSign);
 
   return kGroup;
 }
