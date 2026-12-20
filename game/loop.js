@@ -507,9 +507,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             ui.victoryEl.classList.remove('hidden');
           }
         } else {
-          showToast(
-            choseForward ? `進入第 ${state.inning} 局（無異變）` : `成功發現異變折返！進入第 ${state.inning} 局`
-          );
           setupRound(false);
           playElevatorDing();
         }
@@ -730,7 +727,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           state.phase = 'playing';
           setSubtitle('');
           setupRound(true, true);
-          showToast('第 1 局開始：無異變請走往兩側外野，有異變請回到電梯');
+          showToast('無異變請走往兩側外野，有異變請回到電梯');
         }
         return;
       }
