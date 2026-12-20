@@ -205,9 +205,11 @@ export function buildConcourse(scene, materials) {
       }
     }
     if (i === 0 || i === 7 || i === 14 || i === 22 || i === 29) {
-      const poolLight = new THREE.PointLight(0xf0f4fa, 1.5, 11, 1.7);
-      poolLight.position.set(mid.x, ceilingHeight - 0.35, mid.z);
+      const poolLight = new THREE.SpotLight(0xf0f4fa, 2.2, 13, Math.PI * 0.44, 0.85, 1.7);
+      poolLight.position.set(mid.x, ceilingHeight - 0.15, mid.z);
+      poolLight.target.position.set(mid.x, 0, mid.z);
       group.add(poolLight);
+      group.add(poolLight.target);
     }
 
     // Overhead hanging directional signs on selected concourse cross-beams (Photos d9fa092b / a47bddb6 / 63b2058f)
