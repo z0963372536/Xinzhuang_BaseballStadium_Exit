@@ -642,12 +642,13 @@ export function buildInfield(scene, materials) {
     // Scalloped arched canopy vault curving UPWARD (∩ shape) spanning across both inner & outer columns
     if (i >= 1 && i <= 27) {
       const archR = len * 0.5;
-      const roofDepth = 12.8;
+      const roofDepth = 11.4;
       const archGeo = new THREE.CylinderGeometry(archR, archR, roofDepth, 12, 1, true, -Math.PI * 0.5, Math.PI);
       archGeo.rotateX(-Math.PI / 2); // +Z -> +Y (arches UPWARD)
       const arch = new THREE.Mesh(archGeo, canopyMat);
-      arch.position.set(midX + nx * 3.6, 10.1, midZ + nz * 3.6);
-      arch.lookAt(midX + nx * 10, 9.5, midZ + nz * 10);
+      // (nx, nz) points INWARD toward the field; -nx/-nz points OUTWARD toward outer columns (-7.56m)
+      arch.position.set(midX - nx * 2.8, 10.1, midZ - nz * 2.8);
+      arch.lookAt(midX + nx * 10, 9.7, midZ + nz * 10);
       group.add(arch);
     }
 
