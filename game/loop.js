@@ -449,6 +449,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   function triggerRoundResolution(choseForward, exitSide = state.lastVisitedSide) {
     if (state.transitioning || state.finished) return;
     state.transitioning = true;
+    player.setFrozen(true);
 
     // Judge only the side the player actually walked down (center anomalies apply to both sides)
     const anomalyAppliesToSide =
@@ -499,6 +500,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       setTimeout(() => {
         if (ui.fadeEl) ui.fadeEl.classList.remove('active', 'fail');
         state.transitioning = false;
+        // Brief pause while elevator doors slide open so holding W doesn't dash through closed doors
+        setTimeout(() => {
+          if (!state.finished && state.phase === 'playing') {
+            player.setFrozen(false);
+          }
+        }, 750);
       }, 280);
     }, fadeDelay);
   }
