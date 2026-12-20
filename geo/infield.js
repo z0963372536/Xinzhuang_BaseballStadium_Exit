@@ -587,18 +587,19 @@ export function buildInfield(scene, materials) {
 
   // 4. Xinzhuang Castle Iconic Scalloped Arched Canopy Roof & Upper VIP/Press Box Facade (Photo 690c921a)
   const canopyMat = new THREE.MeshStandardMaterial({
-    color: 0xdce7f7,
-    emissive: new THREE.Color(0x2854a8),
-    emissiveIntensity: 0.25,
-    roughness: 0.55,
+    color: 0x6b7d9c,
+    emissive: new THREE.Color(0x16294d),
+    emissiveIntensity: 0.04,
+    roughness: 0.6,
     side: THREE.DoubleSide,
   });
   const vipWallMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.7 });
   const vipGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xffe8bd,
-    emissive: new THREE.Color(0xffdfa6),
-    emissiveIntensity: 0.45,
-    roughness: 0.25,
+    color: 0x0d1524,
+    emissive: new THREE.Color(0x000000),
+    emissiveIntensity: 0.0,
+    roughness: 0.18,
+    metalness: 0.3,
   });
   const bannerMat = new THREE.MeshStandardMaterial({ color: 0x142c5c, roughness: 0.45 });
 
