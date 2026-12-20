@@ -758,7 +758,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     const slabMidZ = (pa.outer.z + pb.outer.z) * 0.5 + ((az + bz) * 0.5 - (pa.outer.z + pb.outer.z) * 0.5) * ((2.3 + outerSpanD * 0.5) / elevOffset);
     const lobbySlab = new THREE.Mesh(
       new THREE.BoxGeometry(outerSpanD + 0.2, 0.22, span + 0.4),
-      materials.concreteMat
+      materials.ceilingPaintMat || materials.concreteMat
     );
     lobbySlab.position.set(slabMidX, 4.61, slabMidZ);
     lobbySlab.rotation.y = bAngle;
@@ -769,7 +769,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
       for (const subT of [-0.5, 0.5]) {
         const subBeam = new THREE.Mesh(
           new THREE.BoxGeometry(elevOffset + 0.2, 0.34, 0.28),
-          materials.concreteMat
+          materials.pillarPaintMat || materials.concreteMat
         );
         subBeam.position.set(
           ceilMidX + ((bx - ax) / span) * (span * subT),

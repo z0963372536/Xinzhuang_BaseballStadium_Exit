@@ -12,7 +12,7 @@ export function buildConcourse(scene, materials) {
   const group = new THREE.Group();
   const { ceilingHeight, tilesAcross, tileSize } = STADIUM_LAYOUT;
 
-  const ceilMat = new THREE.MeshStandardMaterial({
+  const ceilMat = materials.ceilingPaintMat || new THREE.MeshStandardMaterial({
     map: materials.ceilingPaintTex || null,
     color: materials.ceilingPaintTex ? 0xa8bad4 : 0x9aa8bc,
     roughness: 0.45,

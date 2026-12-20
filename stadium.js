@@ -159,6 +159,17 @@ async function init() {
       metalness: 0.06,
     }),
     ceilingPaintTex,
+    ceilingPaintMat: new THREE.MeshStandardMaterial({
+      map: ceilingPaintTex,
+      color: 0xa8bad4,
+      roughness: 0.45,
+      metalness: 0.0,
+      envMapIntensity: 0.0,
+      emissiveMap: ceilingPaintTex,
+      emissive: new THREE.Color(0x7c90ad),
+      emissiveIntensity: 0.36,
+      side: THREE.DoubleSide,
+    }),
     wallMat: new THREE.MeshStandardMaterial({
       map: wallTex,
       roughness: 0.82,
