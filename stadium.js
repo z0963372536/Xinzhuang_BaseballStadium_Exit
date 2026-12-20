@@ -15,6 +15,7 @@ import { buildPillars } from './geo/pillars.js';
 import { buildStairs } from './geo/stairs.js';
 import { buildBooths } from './geo/booths.js';
 import { buildInfield } from './geo/infield.js';
+import { buildSurroundings } from './geo/surroundings.js';
 import { createPlayerController } from './player/controller.js';
 import { createGameLoop } from './game/loop.js';
 
@@ -178,6 +179,7 @@ async function init() {
   const stairsGroup = buildStairs(scene, materials);
   const boothsGroup = buildBooths(scene, materials);
   const infieldGroup = buildInfield(scene, materials);
+  buildSurroundings(scene);
 
   setProgress(0.95, '準備就緒...');
   const player = createPlayerController(camera, canvas, zoneBadgeEl);
