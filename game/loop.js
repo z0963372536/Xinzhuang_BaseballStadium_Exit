@@ -163,15 +163,23 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const tmpLightPos = new THREE.Vector3();
   let blackoutPending = false;
 
+  // Pre-create blackout elevator beacon with intensity 0 so toggling it never triggers WebGL shader recompilation
+  const elevBeacon = new THREE.PointLight(0xe0f2fe, 0, 18, 1.5);
+  elevBeacon.position.set(0, 2.6, -6.6);
+  scene.add(elevBeacon);
+
   function clearAnomalies() {
     blackoutPending = false;
+    elevBeacon.intensity = 0;
     scene.environmentIntensity = origEnvIntensity;
     for (const [light, origInt] of savedLights.entries()) {
       light.intensity = origInt;
     }
+    savedLights.clear();
     for (const [mat, origEmissive] of savedEmissives.entries()) {
       mat.emissiveIntensity = origEmissive;
     }
+    savedEmissives.clear();
     while (anomalyGroup.children.length > 0) {
       const child = anomalyGroup.children.pop();
       anomalyGroup.remove(child);
@@ -342,6 +350,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
+        if (obj === elevBeacon) return;
         let p = obj.parent;
         while (p) {
           if (p === anomalyGroup) return;
@@ -732,10 +741,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         for (const [mat] of savedEmissives.entries()) {
           mat.emissiveIntensity = 0;
         }
-        // Brighten the open elevator cab so it shines down the dark concourse
-        const elevBeacon = new THREE.PointLight(0xe0f2fe, 9, 18, 1.5);
-        elevBeacon.position.set(0, 2.6, -6.6);
-        anomalyGroup.add(elevBeacon);
+        // Brighten the pre-created open elevator cab beacon so it shines down the dark concourse without shader hitch
+        elevBeacon.intensity = 9;
       }
 
       // Animate floating anomalies
