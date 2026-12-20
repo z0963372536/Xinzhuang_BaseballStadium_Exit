@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PILLAR_PAIRS } from '../geo/layout.js';
 import { createNightAmbience } from './nightAudio.js';
 
@@ -172,8 +173,45 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const anomalyPointLight = new THREE.PointLight(0xffffff, 0, 55);
   scene.add(anomalyPointLight);
 
+  // Preload CC-BY animated baseball player (JohnyxTR) for the dancing coach's-box anomaly
+  let coachDancerGroup = null;
+  let coachMixer = null;
+  let coachDancerPending = false;
+  let coachTargetX = 31.17;
+  new GLTFLoader().load(
+    '/assets/animated_baseball_player_ccby_JohnyxTR.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = size.y > 0.001 ? 2.05 / size.y : 1;
+
+      const wrapper = new THREE.Group();
+      root.scale.multiplyScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      wrapper.add(root);
+      wrapper.visible = false;
+      scene.add(wrapper);
+      coachDancerGroup = wrapper;
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        coachMixer = new THREE.AnimationMixer(root);
+        const action = coachMixer.clipAction(gltf.animations[0]);
+        action.play();
+      }
+    },
+    undefined,
+    () => {}
+  );
+
   function clearAnomalies() {
     blackoutPending = false;
+    coachDancerPending = false;
+    if (coachDancerGroup) coachDancerGroup.visible = false;
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
     scene.environmentIntensity = origEnvIntensity;
@@ -221,12 +259,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'flipped_signs',
       'blue_power_scoreboard',
       'blackout_elevator',
+      'dancing_coach',
     ];
     const pick = anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
 
-    // All remaining anomalies are global / center-field anomalies
-    state.anomalyScope = 'center';
+    state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
 
     if (pick === 'red_lights') {
       materials.lightStripMat.color.setHex(0xff1e2d);
@@ -242,6 +280,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           }
         });
       }
+    } else if (pick === 'dancing_coach') {
+      coachTargetX = isRight ? 31.17 : -31.17;
+      coachDancerPending = true;
     } else if (pick === 'blue_power_scoreboard') {
       if (groups.infield?.userData.sbScreenMat) {
         const m = groups.infield.userData.sbScreenMat;
@@ -645,6 +686,23 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         }
         // Brighten the pre-created open elevator cab beacon so it shines down the dark concourse without shader hitch
         elevBeacon.intensity = 9;
+      }
+
+      // Reveal the dancing baseball player in the 1B/3B coach's box after passing the pillar (~18m)
+      if (coachDancerPending && Math.hypot(pos.x, pos.z - -12.0) > 18) {
+        coachDancerPending = false;
+        if (coachDancerGroup) {
+          coachDancerGroup.position.set(coachTargetX, -6.4, -84.97);
+          coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
+          coachDancerGroup.visible = true;
+          anomalyPointLight.color.setHex(0xfde68a);
+          anomalyPointLight.intensity = 28;
+          anomalyPointLight.distance = 22;
+          anomalyPointLight.position.set(coachTargetX, -2.5, -84.97);
+        }
+      }
+      if (coachMixer && coachDancerGroup && coachDancerGroup.visible) {
+        coachMixer.update(dt);
       }
 
       // Track which wing the player is exploring
