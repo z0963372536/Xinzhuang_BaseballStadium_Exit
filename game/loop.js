@@ -9,8 +9,12 @@ import { PILLAR_PAIRS } from '../geo/layout.js';
  */
 export function createGameLoop({ scene, player, materials, groups, ui }) {
   const state = {
-    mode: 'single', // 'single' (Mode A) | 'random_elevator' (Mode C)
+    phase: 'intro_walk', // 'intro_walk' | 'intro_panel' | 'intro_ding' | 'playing'
+    introStep: 0,
+    mode: 'single', // 'single' (A: 單側模式) | 'both' (B: 雙側模式)
     activeWing: 'right', // 'right' | 'left'
+    committedSide: null,
+    pendingWingAnomaly: false,
     inning: 1,
     hasAnomaly: false,
     anomalyId: null,
@@ -21,7 +25,44 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     startTime: performance.now(),
     transitioning: false,
     finished: false,
+    dingTimer: 0,
   };
+
+  function playElevatorDing() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const playTone = (freq, startOffset, dur) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
+        gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + startOffset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + startOffset);
+        osc.stop(ctx.currentTime + startOffset + dur);
+      };
+      playTone(880, 0, 0.9);
+      playTone(1318.5, 0.16, 1.15);
+    } catch {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  function setSubtitle(text) {
+    if (!ui.subtitleEl) return;
+    if (!text) {
+      ui.subtitleEl.classList.add('hidden');
+      ui.subtitleEl.textContent = '';
+    } else {
+      ui.subtitleEl.textContent = text;
+      ui.subtitleEl.classList.remove('hidden');
+    }
+  }
 
   const anomalyGroup = new THREE.Group();
   scene.add(anomalyGroup);
@@ -51,14 +92,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   function buildWingBarrier() {
     const g = new THREE.Group();
     const shMat = new THREE.MeshStandardMaterial({
-      color: 0x1b222e,
-      roughness: 0.6,
-      metalness: 0.4,
-      transparent: true,
-      opacity: 0.88,
+      color: 0x262e3d,
+      roughness: 0.5,
+      metalness: 0.55,
       side: THREE.DoubleSide,
     });
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 4.4), shMat);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.4, 0.08), shMat);
     wall.position.y = 2.2;
     g.add(wall);
 
@@ -77,16 +116,22 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     ctx.fillText('本側已散場封閉', 256, 62);
     ctx.font = '24px "Noto Sans TC", sans-serif';
     ctx.fillStyle = '#fecaca';
-    ctx.fillText('請往另一側前進', 256, 102);
+    ctx.fillText('請往另一側或回電梯', 256, 102);
 
     const tex = new THREE.CanvasTexture(signCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const plaque = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 0.8),
-      new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
-    );
-    plaque.position.set(0, 1.85, 0.05);
-    g.add(plaque);
+    const plaqueMat = new THREE.MeshBasicMaterial({ map: tex });
+    const plaqueGeo = new THREE.PlaneGeometry(3.2, 0.8);
+
+    const plaqueFront = new THREE.Mesh(plaqueGeo, plaqueMat);
+    plaqueFront.position.set(0, 1.85, 0.06);
+    g.add(plaqueFront);
+
+    const plaqueBack = new THREE.Mesh(plaqueGeo, plaqueMat);
+    plaqueBack.rotation.y = Math.PI;
+    plaqueBack.position.set(0, 1.85, -0.06);
+    g.add(plaqueBack);
+
     return g;
   }
 
@@ -114,8 +159,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       });
     }
     if (groups.infield?.userData.sbScreenMat) {
-      groups.infield.userData.sbScreenMat.map = groups.infield.userData.origSbMap;
-      groups.infield.userData.sbScreenMat.needsUpdate = true;
+      const m = groups.infield.userData.sbScreenMat;
+      m.map = null;
+      m.emissiveMap = null;
+      m.emissive.setHex(0x000000);
+      m.color.setHex(0x0d121a);
+      m.needsUpdate = true;
     }
   }
 
@@ -190,14 +239,24 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       fig.userData.isShadowFigure = true;
       anomalyGroup.add(fig);
     } else if (pick === 'floating_chairs') {
-      const chairMat = new THREE.MeshStandardMaterial({ color: 0x1d7a46, roughness: 0.45 });
+      const chairMat = new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.45 });
       for (let k = 0; k < 5; k++) {
         const p = PILLAR_PAIRS[isRight ? 18 + k * 2 : 11 - k * 2];
         const cx = (p.inner.x + p.outer.x) * 0.5;
         const cz = (p.inner.z + p.outer.z) * 0.5;
-        const chair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.44), chairMat);
+        const chair = new THREE.Group();
+        const seatPan = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.44), chairMat);
+        chair.add(seatPan);
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.07), chairMat);
+        backrest.position.set(0, 0.24, -0.19);
+        backrest.rotation.x = -0.16;
+        chair.add(backrest);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), chairMat);
+        leg.position.set(0, -0.14, 0);
+        chair.add(leg);
+
         chair.position.set(cx, 2.25 + (k % 2) * 0.35, cz);
-        chair.rotation.set(0.3, k * 1.1, 0.2);
+        chair.rotation.set(0.22, k * 1.1, 0.15);
         chair.userData.floatBase = chair.position.y;
         anomalyGroup.add(chair);
       }
@@ -242,8 +301,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       anomalyGroup.add(flare);
     } else if (pick === 'blue_power_scoreboard') {
       if (groups.infield?.userData.sbScreenMat) {
-        groups.infield.userData.sbScreenMat.map = bluePowerTex;
-        groups.infield.userData.sbScreenMat.needsUpdate = true;
+        const m = groups.infield.userData.sbScreenMat;
+        m.map = bluePowerTex;
+        m.emissiveMap = bluePowerTex;
+        m.emissive.setHex(0xffffff);
+        m.emissiveIntensity = 0.85;
+        m.color.setHex(0xffffff);
+        m.needsUpdate = true;
       }
     }
   }
@@ -254,9 +318,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }
     if (ui.modeBadge) {
       ui.modeBadge.textContent =
-        state.mode === 'single'
-          ? '模式 A：單側精華 (B1→B11)'
-          : `模式 C：電梯雙向 (${state.activeWing === 'right' ? '一壘側 B 區' : '三壘側 A 區'})`;
+        state.mode === 'single' ? 'A：單側模式' : 'B：雙側模式';
     }
   }
 
@@ -280,23 +342,42 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
     clearAnomalies();
     state.hasEnteredWing = false;
-
-    // Pick active wing based on mode
-    if (state.mode === 'single') {
-      state.activeWing = 'right';
-    } else {
-      state.activeWing = Math.random() < 0.5 ? 'right' : 'left';
-    }
-
-    // Keep both Left & Right sides open so player can walk freely on either wing
+    state.committedSide = null;
+    state.pendingWingAnomaly = false;
     barrierGroup.visible = false;
 
     // Inning 1 is always normal so the player sees the baseline; Innings 2..9 have ~60% anomaly chance
     state.hasAnomaly = state.inning > 1 && Math.random() < 0.6;
     if (state.hasAnomaly) {
-      // In single/both-open mode, spawn wing anomalies on either left or right randomly, or center
-      const spawnWing = Math.random() < 0.5 ? 'right' : 'left';
-      spawnAnomaly(spawnWing);
+      if (state.mode === 'single') {
+        // In Mode A, spawn center anomaly immediately or wait until player picks Left/Right to spawn on that wing
+        if (Math.random() < 0.35) {
+          const centerPool = ['red_lights', 'flipped_signs', 'blue_power_scoreboard'];
+          const pick = centerPool[Math.floor(Math.random() * centerPool.length)];
+          state.anomalyId = pick;
+          state.anomalyScope = 'center';
+          if (pick === 'red_lights') {
+            materials.lightStripMat.color.setHex(0xff1e2d);
+          } else if (pick === 'flipped_signs' && groups.pillars) {
+            groups.pillars.traverse((obj) => {
+              if (obj.userData.isSectionSign) obj.rotation.z = Math.PI;
+            });
+          } else if (pick === 'blue_power_scoreboard' && groups.infield?.userData.sbScreenMat) {
+            const m = groups.infield.userData.sbScreenMat;
+            m.map = bluePowerTex;
+            m.emissiveMap = bluePowerTex;
+            m.emissive.setHex(0xffffff);
+            m.emissiveIntensity = 0.85;
+            m.color.setHex(0xffffff);
+            m.needsUpdate = true;
+          }
+        } else {
+          state.pendingWingAnomaly = true;
+        }
+      } else {
+        const spawnWing = Math.random() < 0.5 ? 'right' : 'left';
+        spawnAnomaly(spawnWing);
+      }
     } else {
       state.anomalyId = null;
       state.anomalyScope = 'center';
@@ -364,28 +445,101 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }, fadeDelay);
   }
 
-  // Initialize first round
-  setupRound(true);
+  function startIntro() {
+    clearAnomalies();
+    barrierGroup.visible = false;
+    state.phase = 'intro_walk';
+    state.introStep = 0;
+    state.inning = 1;
+    state.finished = false;
+    state.mistakes = 0;
+    if (ui.skipIntroBtn) ui.skipIntroBtn.classList.remove('hidden');
+    if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+
+    // Start at outermost wing (randomly Left A11 or Right B11), facing inward toward home plate
+    const startRight = Math.random() < 0.5;
+    const pStart = PILLAR_PAIRS[startRight ? 28 : 1];
+    const sx = (pStart.inner.x + pStart.outer.x) * 0.5;
+    const sz = (pStart.inner.z + pStart.outer.z) * 0.5;
+    const pNext = PILLAR_PAIRS[startRight ? 27 : 2];
+    const nx = (pNext.inner.x + pNext.outer.x) * 0.5;
+    const nz = (pNext.inner.z + pNext.outer.z) * 0.5;
+    const yaw = Math.atan2(-(nx - sx), -(nz - sz));
+
+    player.teleport(sx, sz, yaw, -0.04);
+    updateHud();
+    setSubtitle('');
+
+    // Show full-screen black opening story card in the center
+    if (ui.openingOverlay) {
+      ui.openingOverlay.classList.remove('hidden', 'fade-out');
+      const dismiss = () => {
+        if (ui.openingOverlay.classList.contains('fade-out')) return;
+        ui.openingOverlay.classList.add('fade-out');
+        setTimeout(() => ui.openingOverlay.classList.add('hidden'), 680);
+      };
+      ui.openingOverlay.onclick = dismiss;
+      setTimeout(dismiss, 4500);
+    }
+  }
+
+  function finishIntroWithMode(chosenMode) {
+    state.mode = chosenMode === 'both' || chosenMode === 'random_elevator' ? 'both' : 'single';
+    if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+    if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
+
+    state.phase = 'intro_ding';
+    state.dingTimer = 2.6;
+    state.inning = 1;
+    state.mistakes = 0;
+    state.startTime = performance.now();
+    updateHud();
+    playElevatorDing();
+    setSubtitle('叮—— 你抬頭望向電梯上方的跑馬燈……上面寫著：「第 1 局」。');
+  }
+
+  // Start with the opening narrative sequence
+  startIntro();
 
   return {
     setMode(newMode) {
-      state.mode = newMode === 'random_elevator' ? 'random_elevator' : 'single';
+      state.mode = newMode === 'both' || newMode === 'random_elevator' ? 'both' : 'single';
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
+      if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+      if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
+      state.phase = 'playing';
+      setSubtitle('');
       setupRound(true);
-      showToast(state.mode === 'single' ? '已切換：方案 A 單側模式' : '已切換：方案 C 電梯雙向模式');
+      showToast(state.mode === 'single' ? '已切換：A 單側模式' : '已切換：B 雙側模式');
+    },
+    chooseIntroMode(mode) {
+      finishIntroWithMode(mode);
+    },
+    skipIntro() {
+      if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
+      if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+      if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');
+      state.phase = 'playing';
+      setSubtitle('');
+      setupRound(true);
     },
     restart() {
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
-      setupRound(true);
+      startIntro();
     },
     update(dt, nowSec) {
       const pos = player.getPosition();
 
-      // Smoothly animate elevator doors (open when near/inside at start, close during turn-back transition)
+      // Smoothly animate elevator doors (open when near/inside at start, close during turn-back transition or panel)
       if (elevatorDoors) {
         const distElev = Math.hypot(pos.x, pos.z - -7.4);
-        const wantOpen = state.transitioning ? 0 : (distElev < 4.6 ? 1 : 0);
-        const speed = state.transitioning ? 3.2 : 2.2;
+        const wantOpen =
+          state.transitioning || state.phase === 'intro_panel' || state.phase === 'intro_ding'
+            ? 0
+            : distElev < 4.6
+              ? 1
+              : 0;
+        const speed = state.transitioning || state.phase === 'intro_panel' ? 3.2 : 2.2;
         elevatorDoors.openAmount += (wantOpen - elevatorDoors.openAmount) * Math.min(1, dt * speed);
         const slide = 0.355 + elevatorDoors.openAmount * 0.67;
         elevatorDoors.left.position.x = elevatorDoors.midX - slide;
@@ -416,6 +570,39 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         inningMarquee.tex.needsUpdate = true;
       }
 
+      // Intro Phase 1 & 2: Walk from outfield end to home-plate shutters -> enter elevator
+      if (state.phase === 'intro_walk') {
+        const distHome = Math.hypot(pos.x, pos.z - -16.2);
+        if (state.introStep === 0 && distHome < 12.0) {
+          state.introStep = 1;
+          setSubtitle('走到本壘後方才發現大入口鐵門也拉下來了……看來只好搭電梯下去了。');
+        }
+        if (Math.abs(pos.x) < 1.4 && pos.z > -8.1) {
+          state.phase = 'intro_panel';
+          setSubtitle('');
+          if (document.pointerLockElement) document.exitPointerLock();
+          if (ui.elevatorPanel) ui.elevatorPanel.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (state.phase === 'intro_panel') {
+        return;
+      }
+
+      // Intro Phase 3: "Ding!" + look up toward the LED marquee showing 第 1 局
+      if (state.phase === 'intro_ding') {
+        state.dingTimer -= dt;
+        player.teleport(0.0, -6.7, 0.0, 0.42);
+        if (state.dingTimer <= 0) {
+          state.phase = 'playing';
+          setSubtitle('');
+          setupRound(true);
+          showToast('第 1 局開始：無異變請走往兩側外野，有異變請回到電梯');
+        }
+        return;
+      }
+
       if (state.transitioning || state.finished) return;
 
       // Animate floating anomalies
@@ -435,6 +622,38 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       // Track which wing the player is exploring
       if (pos.x < -4.0) state.lastVisitedSide = 'left';
       else if (pos.x > 4.0) state.lastVisitedSide = 'right';
+
+      // In Mode A (single), committing to Left or Right closes the opposite side's barrier & blocks passage
+      if (state.mode === 'single') {
+        if (!state.committedSide && (pos.x < -4.5 || pos.x > 4.5)) {
+          state.committedSide = pos.x < 0 ? 'left' : 'right';
+          positionBarrier(state.committedSide === 'right' ? 'left' : 'right');
+          barrierGroup.visible = true;
+          if (state.pendingWingAnomaly) {
+            state.pendingWingAnomaly = false;
+            spawnAnomaly(state.committedSide);
+            updateHud();
+          }
+        }
+        if (state.committedSide) {
+          const pBar = state.committedSide === 'left' ? PILLAR_PAIRS[16] : PILLAR_PAIRS[13];
+          const btx = pBar.outer.x - pBar.inner.x;
+          const btz = pBar.outer.z - pBar.inner.z;
+          const bLen = Math.hypot(btx, btz) || 1;
+          let bnx = -btz / bLen;
+          let bnz = btx / bLen;
+          // Ensure normal points toward home plate (0, -16.2)
+          if (bnx * (0 - pBar.inner.x) + bnz * (-16.2 - pBar.inner.z) < 0) {
+            bnx = -bnx;
+            bnz = -bnz;
+          }
+          const d = (pos.x - pBar.inner.x) * bnx + (pos.z - pBar.inner.z) * bnz;
+          if (d < 0.55) {
+            pos.x += bnx * (0.55 - d);
+            pos.z += bnz * (0.55 - d);
+          }
+        }
+      }
 
       // Only arm the elevator turn-back trigger after the player has walked out into the main concourse (z < -14.5)
       if (!state.hasEnteredWing && pos.z < -14.5) {

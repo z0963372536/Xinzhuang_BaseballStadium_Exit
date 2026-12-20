@@ -195,22 +195,38 @@ async function init() {
       fadeEl: document.getElementById('transitionFade'),
       victoryEl: document.getElementById('victoryOverlay'),
       victoryStatsEl: document.getElementById('victoryStats'),
+      subtitleEl: document.getElementById('storySubtitle'),
+      skipIntroBtn: document.getElementById('skipIntroBtn'),
+      elevatorPanel: document.getElementById('elevatorPanel'),
+      openingOverlay: document.getElementById('openingOverlay'),
     },
   });
 
   const modeABtn = document.getElementById('modeABtn');
   const modeCBtn = document.getElementById('modeCBtn');
-  const applyMode = (mode) => {
+  const syncModeButtons = (mode) => {
     currentMode = mode;
-    gameLoop.setMode(mode);
     modeABtn?.classList.toggle('active', mode === 'single');
     modeCBtn?.classList.toggle('active', mode === 'random_elevator');
   };
+  const applyMode = (mode) => {
+    syncModeButtons(mode);
+    gameLoop.setMode(mode);
+  };
   modeABtn?.addEventListener('click', () => applyMode('single'));
-  modeCBtn?.addEventListener('click', () => applyMode('random_elevator'));
+  modeCBtn?.addEventListener('click', () => applyMode('both'));
+  document.getElementById('panelModeABtn')?.addEventListener('click', () => {
+    syncModeButtons('single');
+    gameLoop.chooseIntroMode('single');
+  });
+  document.getElementById('panelModeCBtn')?.addEventListener('click', () => {
+    syncModeButtons('both');
+    gameLoop.chooseIntroMode('both');
+  });
+  document.getElementById('skipIntroBtn')?.addEventListener('click', () => gameLoop.skipIntro());
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'random_elevator' : 'single');
+    if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'both' : 'single');
   });
 
   window.addEventListener('resize', () => {

@@ -601,11 +601,7 @@ export function createBaseballFieldTexture() {
     ctx.restore();
   }
 
-  // White "G" emblem centered on the green grass between home plate dirt and backstop track
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.font = 'italic bold 42px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('G', hx, hy + 72);
+  // Official "G" logo is rendered as a transparent decal in geo/infield.js
 
   // "momo" & "台灣大哥大" placed INSIDE the foul lines on the green grass (between dirt diamond & foul line)
   ctx.save();

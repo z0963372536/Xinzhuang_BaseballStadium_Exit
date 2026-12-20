@@ -31,6 +31,45 @@ export function buildInfield(scene, materials) {
   fieldPlane.position.set(0, fieldY, homeZ - 62.5);
   group.add(fieldPlane);
 
+  // Official transparent white "G" logo on the grass behind home plate (black background keyed out)
+  const gDecalMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.85,
+    transparent: true,
+    alphaTest: 0.12,
+  });
+  const gImg = new Image();
+  gImg.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = gImg.width;
+    c.height = gImg.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(gImg, 0, 0);
+    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+    const d = imgData.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const lum = (d[k] + d[k + 1] + d[k + 2]) / 3;
+      if (lum < 110) {
+        d[k + 3] = 0;
+      } else {
+        d[k] = 244;
+        d[k + 1] = 246;
+        d[k + 2] = 248;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    gDecalMat.map = t;
+    gDecalMat.needsUpdate = true;
+  };
+  gImg.src = '/assets/g-logo-white.png';
+
+  const gDecal = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.8), gDecalMat);
+  gDecal.rotation.x = -Math.PI / 2;
+  gDecal.position.set(0, fieldY + 0.025, homeZ + 14.5);
+  group.add(gDecal);
+
   const wallMat = new THREE.MeshStandardMaterial({
     color: 0x164488,
     roughness: 0.65,
@@ -53,9 +92,9 @@ export function buildInfield(scene, materials) {
 
   // Stadium Outfield Light Towers (燈柱) flanking the scoreboards & outer bleachers
   const sbFrameMat = new THREE.MeshStandardMaterial({ color: 0x18202c, roughness: 0.6 });
-  const sbScreenMat = new THREE.MeshBasicMaterial({ map: createBroadcastTVTexture() });
+  const sbScreenMat = new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.45, metalness: 0.2 });
   group.userData.sbScreenMat = sbScreenMat;
-  group.userData.origSbMap = sbScreenMat.map;
+  group.userData.origSbMap = null;
   const sbLegMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.6 });
   const towerPoleMat = new THREE.MeshStandardMaterial({ color: 0x767f8a, roughness: 0.5, metalness: 0.5 });
   const lightBankMat = new THREE.MeshBasicMaterial({ color: 0x3b4554 });
@@ -164,7 +203,8 @@ export function buildInfield(scene, materials) {
   });
 
   // 2. Materials & Molded Seat Geometry
-  const riserMat = materials ? materials.concreteMat : new THREE.MeshStandardMaterial({ color: 0x9ea2a6 });
+  const riserMat = (materials ? materials.concreteMat.clone() : new THREE.MeshStandardMaterial({ color: 0x9ea2a6 }));
+  riserMat.side = THREE.DoubleSide;
   const deckUnderMat = new THREE.MeshStandardMaterial({
     map: createCorrugatedDeckTexture(),
     roughness: 0.78,
@@ -174,7 +214,7 @@ export function buildInfield(scene, materials) {
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa29a89, roughness: 0.48, metalness: 0.42 });
   const flangeMat = new THREE.MeshStandardMaterial({ color: 0xb6ae9c, roughness: 0.45, metalness: 0.48 });
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.4, metalness: 0.5 });
-  const tvScreenMat = new THREE.MeshBasicMaterial({ map: createBroadcastTVTexture() });
+  const tvScreenMat = new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.35, metalness: 0.25 });
 
   // 3F Ribbon LED Fascia texture (Xinzhuang Stadium Guardians blue LED light show strip, Photo ef60faf2)
   const ledCanvas = document.createElement('canvas');
@@ -236,7 +276,7 @@ export function buildInfield(scene, materials) {
     const midX = (a.x + b.x) * 0.5;
     const midZ = (a.z + b.z) * 0.5;
     const edgeAngle = Math.atan2(ex, ez);
-    const isCenterRed = i >= 11 && i <= 17;
+    const isCenterRed = false; // All 2F infield seats (including A1/A2/B1/B2) are blue
 
     // Green folding chairs along the concourse pillar edge (facing the field)
     if (i !== 14) {
@@ -257,30 +297,44 @@ export function buildInfield(scene, materials) {
       }
     }
 
-    // 2F Lower Stepped Seating (18 rows: row 1 near field = 10 seats, rows 2-3 = 11, rows 4-5 = 12, ... up to 19 at concourse)
+    // 2F Lower Stepped Seating (18 rows: continuous vertex-matched risers so bend bays have ZERO gaps)
+    const wallGreenMat = new THREE.MeshStandardMaterial({ color: 0x1b4d3e, roughness: 0.75, side: THREE.DoubleSide });
     for (let r = 0; r < tiers; r++) {
       const dist = 0.72 + r * tierDepth;
+      const distBack = dist - tierDepth * 0.5;
+      const distFront = dist + tierDepth * 0.5;
       const yPos = -0.25 - r * tierDrop;
       const stepW = Math.max(0.8, len - r * 0.08);
 
-      const step = new THREE.Mesh(
-        new THREE.BoxGeometry(tierDepth + 0.06, 0.26, stepW),
-        riserMat
-      );
-      step.position.set(midX + nx * dist, yPos - 0.13, midZ + nz * dist);
-      step.rotation.y = edgeAngle;
-      group.add(step);
+      const tA = { x: a.x - p0.outNormal.x * distBack, y: yPos, z: a.z - p0.outNormal.z * distBack };
+      const tB = { x: b.x - p1.outNormal.x * distBack, y: yPos, z: b.z - p1.outNormal.z * distBack };
+      const tC = { x: b.x - p1.outNormal.x * distFront, y: yPos, z: b.z - p1.outNormal.z * distFront };
+      const tD = { x: a.x - p0.outNormal.x * distFront, y: yPos, z: a.z - p0.outNormal.z * distFront };
+
+      // Seal the gap between the concourse floor edge (dist=0, y=0) and the top seating step (r=0)
+      if (r === 0) {
+        const edgeA = { x: a.x, y: -0.01, z: a.z };
+        const edgeB = { x: b.x, y: -0.01, z: b.z };
+        const dropA = { x: tA.x, y: -0.01, z: tA.z };
+        const dropB = { x: tB.x, y: -0.01, z: tB.z };
+        group.add(make3DQuad(edgeA, edgeB, dropB, dropA, riserMat));
+        group.add(make3DQuad(dropA, dropB, tB, tA, riserMat));
+      }
+
+      // Top tread of step
+      group.add(make3DQuad(tA, tB, tC, tD, riserMat));
+
+      // Vertical riser face dropping to next step
+      const rBotY = yPos - tierDrop;
+      const rC = { x: tC.x, y: rBotY, z: tC.z };
+      const rD = { x: tD.x, y: rBotY, z: tD.z };
+      group.add(make3DQuad(tD, tC, rC, rD, riserMat));
 
       // Half-story vertical retaining wall below the lowest seating tier down to field level
       if (r === tiers - 1) {
-        const wallH = (yPos - 0.13) - fieldY;
-        const frontWall = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, wallH, stepW + 0.2),
-          new THREE.MeshStandardMaterial({ color: 0x1b4d3e, roughness: 0.75 })
-        );
-        frontWall.position.set(midX + nx * (dist + tierDepth * 0.5), fieldY + wallH * 0.5, midZ + nz * (dist + tierDepth * 0.5));
-        frontWall.rotation.y = edgeAngle;
-        group.add(frontWall);
+        const fBotC = { x: tC.x, y: fieldY, z: tC.z };
+        const fBotD = { x: tD.x, y: fieldY, z: tD.z };
+        group.add(make3DQuad(tD, tC, fBotC, fBotD, wallGreenMat));
       }
 
       const rowFromField = (tiers - 1) - r; // 0 = Row 1 near field/cheering zone, 17 = Row 18 near concourse

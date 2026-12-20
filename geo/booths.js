@@ -579,25 +579,13 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     openAmount: 0,
   };
 
-  // LED Inning Marquee Board above the elevator doorway (concourse-facing + cab-facing)
+  // LED Inning Marquee Board ONLY inside the elevator cab above the doorway
   const mqCanvas = document.createElement('canvas');
   mqCanvas.width = 512;
   mqCanvas.height = 96;
   const mqTex = new THREE.CanvasTexture(mqCanvas);
   mqTex.colorSpace = THREE.SRGBColorSpace;
   const mqMat = new THREE.MeshBasicMaterial({ map: mqTex });
-
-  const mqFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 0.38, 0.1),
-    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 })
-  );
-  mqFrame.position.set(midX, 3.06, elevZ - 0.04);
-  entGroup.add(mqFrame);
-
-  const mqFront = new THREE.Mesh(new THREE.PlaneGeometry(1.82, 0.3), mqMat);
-  mqFront.rotation.y = Math.PI;
-  mqFront.position.set(midX, 3.06, elevZ - 0.095);
-  entGroup.add(mqFront);
 
   const mqInside = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.24), mqMat);
   mqInside.position.set(midX, 2.62, elevZ + 0.08);
