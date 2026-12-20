@@ -501,19 +501,19 @@ function createRecessedShopBooth(p0, p1, mats) {
   awning.rotation.x = 0.42;
   boothGroup.add(awning);
 
-  // 6. Blank vertical signboard + protruding circular lightbox mounted cleanly on the front outer pillar
+  // 6. Vertical signboard + projecting circular lightbox on the concourse-facing (+Z) side of the outer pillar
   const signPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.78, 2.55, 0.1),
+    new THREE.BoxGeometry(0.76, 2.55, 0.08),
     mats.signBlankMat
   );
-  signPanel.position.set(-bayLen * 0.5, 1.75, setback + 0.4);
+  signPanel.position.set(-bayLen * 0.5, 1.75, 0.41);
   boothGroup.add(signPanel);
 
   const shopBracket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.12, 0.1),
+    new THREE.BoxGeometry(0.1, 0.12, 0.24),
     mats.signBlankMat
   );
-  shopBracket.position.set(-bayLen * 0.5 + 0.44, 2.65, setback + 0.4);
+  shopBracket.position.set(-bayLen * 0.5, 2.65, 0.52);
   boothGroup.add(shopBracket);
 
   const roundBox = new THREE.Mesh(
@@ -521,7 +521,7 @@ function createRecessedShopBooth(p0, p1, mats) {
     mats.roundLightMat
   );
   roundBox.rotation.z = Math.PI / 2;
-  roundBox.position.set(-bayLen * 0.5 + 0.72, 2.65, setback + 0.4);
+  roundBox.position.set(-bayLen * 0.5, 2.65, 0.76);
   boothGroup.add(roundBox);
 
   return boothGroup;
@@ -1069,12 +1069,12 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     infoGroup.add(wbFace);
   }
 
-  // Mounting bracket + projecting circular cyan-blue "i" lightbox hugging the pillar cleanly
+  // Mounting bracket + circular cyan-blue "i" lightbox projecting into the concourse (+Z) so it's visible down the aisle
   const iBracket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.14, 0.14),
+    new THREE.BoxGeometry(0.14, 0.14, 0.24),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
   );
-  iBracket.position.set(p1X + p1Sign * 0.46, 2.65, 1.15);
+  iBracket.position.set(p1X, 2.65, 1.15 + 0.5);
   infoGroup.add(iBracket);
 
   const iDiscCanvas = document.createElement('canvas');
@@ -1102,7 +1102,7 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     [iEdgeMat, iFaceMat, iFaceMat]
   );
   iRing.rotation.z = Math.PI / 2;
-  iRing.position.set(p1X + p1Sign * 0.72, 2.65, 1.15);
+  iRing.position.set(p1X, 2.65, 1.15 + 0.76);
   infoGroup.add(iRing);
 
   // Red-and-white standing AED station in front of 左3 pillar (p0)
