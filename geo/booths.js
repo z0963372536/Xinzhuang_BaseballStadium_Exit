@@ -906,18 +906,24 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
         new THREE.PlaneGeometry(sideWallLen - 0.2, 3.2),
         new THREE.MeshBasicMaterial({ map: muralTex })
       );
-      mural.position.set(swMidX + 0.16, 1.75, swMidZ);
+      mural.position.set(swMidX + Math.cos(swAngle) * 0.16, 1.75, swMidZ - Math.sin(swAngle) * 0.16);
       mural.rotation.y = swAngle + Math.PI / 2;
       entGroup.add(mural);
 
-      // Black-draped table in front of the FIGHT ON mural
-      const table = new THREE.Mesh(
-        new THREE.BoxGeometry(0.75, 0.78, 1.9),
-        new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.8 })
+      // Blue Power key visual on the Info-Desk-facing side of the blue wall (black table box removed)
+      const bpWallTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
+      bpWallTex.colorSpace = THREE.SRGBColorSpace;
+      const bpWallMural = new THREE.Mesh(
+        new THREE.PlaneGeometry(sideWallLen - 0.3, 2.6),
+        new THREE.MeshStandardMaterial({ map: bpWallTex, roughness: 0.45 })
       );
-      table.position.set(swMidX + 0.55, 0.39, swMidZ);
-      table.rotation.y = swAngle;
-      entGroup.add(table);
+      bpWallMural.position.set(
+        swMidX - Math.cos(swAngle) * 0.16,
+        2.15,
+        swMidZ + Math.sin(swAngle) * 0.16
+      );
+      bpWallMural.rotation.y = swAngle - Math.PI / 2;
+      entGroup.add(bpWallMural);
     }
   }
 
@@ -1029,15 +1035,20 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     extSide: -1,
   });
 
-  // Blue Power key visual on the blue wall behind Info Desk (black TV boxes removed)
-  const bpTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
-  bpTex.colorSpace = THREE.SRGBColorSpace;
-  const bpMural = new THREE.Mesh(
-    new THREE.PlaneGeometry(wallW - 0.5, 2.35),
-    new THREE.MeshStandardMaterial({ map: bpTex, roughness: 0.45 })
+  // 3 dark TV screens + round clock + fire hydrant box
+  const tvMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.3, metalness: 0.3 });
+  for (const tx of [-1.4, 0.0, 1.2]) {
+    const tv = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.06), tvMat);
+    tv.position.set(wallX + tx, 2.75, wallZ + 0.14);
+    infoGroup.add(tv);
+  }
+  const clock = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.05, 20),
+    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 })
   );
-  bpMural.position.set(wallX, 2.25, wallZ + 0.13);
-  infoGroup.add(bpMural);
+  clock.rotation.x = Math.PI / 2;
+  clock.position.set(wallX - 0.7, 2.75, wallZ + 0.14);
+  infoGroup.add(clock);
 
   const hydrant = new THREE.Mesh(
     new THREE.BoxGeometry(0.65, 0.9, 0.12),
