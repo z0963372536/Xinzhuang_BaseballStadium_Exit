@@ -81,7 +81,7 @@ async function init() {
   );
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, 0.14);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, 0.09);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0x384b6b, 0.12);
@@ -177,8 +177,9 @@ async function init() {
     }),
     pillarPaintMat: new THREE.MeshStandardMaterial({
       map: whitePaintTex,
-      roughness: 0.34,
-      metalness: 0.06,
+      roughness: 0.38,
+      metalness: 0.04,
+      envMapIntensity: 0.42,
     }),
     ceilingPaintTex,
     ceilingPaintMat: new THREE.MeshStandardMaterial({
@@ -189,7 +190,7 @@ async function init() {
       envMapIntensity: 0.0,
       emissiveMap: ceilingPaintTex,
       emissive: new THREE.Color(0x7c90ad),
-      emissiveIntensity: 0.36,
+      emissiveIntensity: 0.15,
       side: THREE.DoubleSide,
     }),
     wallMat: new THREE.MeshStandardMaterial({
