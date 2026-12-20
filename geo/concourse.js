@@ -171,6 +171,9 @@ export function buildConcourse(scene, materials) {
   stripMat.roughnessMap.repeat.set(1, 1);
   stripMat.roughnessMap.needsUpdate = true;
 
+  const offTubeMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.6 });
+  const corridorBeamLights = [];
+
   for (let i = 0; i < PILLAR_PAIRS.length; i++) {
     const p = PILLAR_PAIRS[i];
     const span = Math.hypot(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
@@ -189,12 +192,12 @@ export function buildConcourse(scene, materials) {
     const isSolidBay = i >= 9 && i <= 19;
     // Sparse after-hours duty lights: Home Plate (14, 15), mid-wings (7, 22), and outfield ends (0, 29)
     const isDutyLightOn = i === 0 || i === 7 || i === 14 || i === 15 || i === 22 || i === 29;
-    const offTubeMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.6 });
     const tubeMat = isDutyLightOn ? materials.lightStripMat : offTubeMat;
     const perpX = Math.cos(angle);
     const perpZ = -Math.sin(angle);
     const beamTubeGeo = new THREE.BoxGeometry(0.14, 0.07, 1.85);
     const fracs = isSolidBay ? [0.28, 0.72] : [0.28];
+    const beamTubes = [];
     for (const side of [-0.42, 0.42]) {
       for (const frac of fracs) {
         const lp = lerpPt(p.inner, p.outer, frac);
@@ -202,23 +205,23 @@ export function buildConcourse(scene, materials) {
         tube.position.set(lp.x + perpX * side, ceilingHeight - 0.05, lp.z + perpZ * side);
         tube.rotation.y = angle;
         group.add(tube);
+        beamTubes.push(tube);
       }
     }
-    if (isDutyLightOn) {
-      const isHomeBeacon = i === 14 || i === 15;
-      const poolLight = new THREE.SpotLight(
-        0xf0f4fa,
-        isHomeBeacon ? 22 : 7,
-        isHomeBeacon ? 14 : 10,
-        isHomeBeacon ? Math.PI * 0.42 : Math.PI * 0.38,
-        0.85,
-        1.5
-      );
-      poolLight.position.set(mid.x, ceilingHeight - 0.15, mid.z);
-      poolLight.target.position.set(mid.x, 0, mid.z);
-      group.add(poolLight);
-      group.add(poolLight.target);
-    }
+    const isHomeBeacon = i === 14 || i === 15;
+    const poolLight = new THREE.SpotLight(
+      0xf0f4fa,
+      isDutyLightOn ? (isHomeBeacon ? 22 : 7) : 0,
+      isHomeBeacon ? 14 : 11,
+      isHomeBeacon ? Math.PI * 0.42 : Math.PI * 0.4,
+      0.85,
+      1.5
+    );
+    poolLight.position.set(mid.x, ceilingHeight - 0.15, mid.z);
+    poolLight.target.position.set(mid.x, 0, mid.z);
+    group.add(poolLight);
+    group.add(poolLight.target);
+    corridorBeamLights.push({ index: i, isFixedOn: isDutyLightOn, tubes: beamTubes, spot: poolLight });
 
     // Overhead hanging directional signs on selected concourse cross-beams (Photos d9fa092b / a47bddb6 / 63b2058f)
     if (i === 4 || i === 7 || i === 8 || i === 13 || i === 16 || i === 22 || i === 25) {
@@ -367,6 +370,31 @@ export function buildConcourse(scene, materials) {
     const strip = makeStripMesh(p.inner, p.outer, stripWidth, stripRepeatsAcross, stripMat);
     group.add(strip);
   }
+
+  // Randomly turn on 3 extra downward SpotLights on each wing after the game starts
+  group.userData.randomizeCorridorLights = () => {
+    const leftPool = [];
+    const rightPool = [];
+    for (const entry of corridorBeamLights) {
+      if (entry.isFixedOn) continue;
+      entry.spot.intensity = 0;
+      for (const t of entry.tubes) t.material = offTubeMat;
+      if (entry.index >= 1 && entry.index <= 12) leftPool.push(entry);
+      else if (entry.index >= 17 && entry.index <= 28) rightPool.push(entry);
+    }
+    const pickRandom = (arr, count) => {
+      const copy = arr.slice();
+      for (let k = copy.length - 1; k > 0; k--) {
+        const r = Math.floor(Math.random() * (k + 1));
+        [copy[k], copy[r]] = [copy[r], copy[k]];
+      }
+      return copy.slice(0, count);
+    };
+    for (const chosen of [...pickRandom(leftPool, 3), ...pickRandom(rightPool, 3)]) {
+      chosen.spot.intensity = 10;
+      for (const t of chosen.tubes) t.material = materials.lightStripMat;
+    }
+  };
 
   scene.add(group);
   return group;

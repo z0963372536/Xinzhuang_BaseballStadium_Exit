@@ -600,8 +600,16 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
   elevCabFloor.position.set(midX, 0.01, doorPocketZ + 0.95);
   entGroup.add(elevCabFloor);
 
-  const elevLight = new THREE.PointLight(0xe0f2fe, 2.4, 6);
-  elevLight.position.set(midX, 2.75, doorPocketZ + 0.85);
+  const elevCabLightPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.05, 1.35),
+    new THREE.MeshBasicMaterial({ color: 0xf8fbff })
+  );
+  elevCabLightPanel.rotation.x = Math.PI / 2;
+  elevCabLightPanel.position.set(midX, 2.74, doorPocketZ + 0.95);
+  entGroup.add(elevCabLightPanel);
+
+  const elevLight = new THREE.PointLight(0xe0f2fe, 9.0, 10, 1.4);
+  elevLight.position.set(midX, 2.65, doorPocketZ + 0.85);
   entGroup.add(elevLight);
 
   // Recessed brushed stainless steel door jamb + pocket-mounted sliding doors + call button + signs

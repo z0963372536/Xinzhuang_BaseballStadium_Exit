@@ -83,12 +83,18 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   let elevatorDoors = null;
   let prevDoorWantOpen = null;
   let inningMarquee = null;
+  let randomizeCorridorLights = null;
   if (groups.booths) {
     groups.booths.traverse((obj) => {
       if (obj.userData?.elevatorDoors) elevatorDoors = obj.userData.elevatorDoors;
       if (obj.userData?.inningMarquee) inningMarquee = obj.userData.inningMarquee;
     });
   }
+  scene.traverse((obj) => {
+    if (obj.userData?.randomizeCorridorLights) {
+      randomizeCorridorLights = obj.userData.randomizeCorridorLights;
+    }
+  });
 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
@@ -559,6 +565,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     state.inning = 1;
     state.mistakes = 0;
     state.startTime = performance.now();
+    if (randomizeCorridorLights) randomizeCorridorLights();
     updateHud();
     player.teleport(0.0, -6.05, 0.0, 0.74);
     playElevatorDing();
@@ -572,6 +579,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   return {
     setMode(newMode) {
       state.mode = newMode === 'both' || newMode === 'random_elevator' ? 'both' : 'single';
+      if (randomizeCorridorLights) randomizeCorridorLights();
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
       if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
       if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
