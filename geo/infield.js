@@ -688,15 +688,14 @@ export function buildInfield(scene, materials) {
       addRoofBar(vMidIn, vCenter, 0.12, 0.14);
       addRoofBar(vCenter, vMidOut, 0.12, 0.14);
 
-      // "H" cantilever steel frame extending forward over the 3F seating deck (+8.0m inward)
+      // "H" cantilever steel frame rotated 90 deg (front edge beam + inner line + center rib)
       const cantLen = 8.0;
-      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, 10.55, a.z + nz * cantLen);
-      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, 10.55, b.z + nz * cantLen);
-      const vMidCant0 = new THREE.Vector3().lerpVectors(vIn0, vFront0, 0.5);
-      const vMidCant1 = new THREE.Vector3().lerpVectors(vIn1, vFront1, 0.5);
-      addRoofBar(vIn0, vFront0, 0.2, 0.32);
-      addRoofBar(vIn1, vFront1, 0.2, 0.32);
-      addRoofBar(vMidCant0, vMidCant1, 0.18, 0.26);
+      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, 10.45, a.z + nz * cantLen);
+      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, 10.45, b.z + nz * cantLen);
+      const vMidFront = new THREE.Vector3().addVectors(vFront0, vFront1).multiplyScalar(0.5).setY(yPeak);
+      addRoofBar(vIn0, vIn1, 0.18, 0.26);
+      addRoofBar(vFront0, vFront1, 0.18, 0.26);
+      addRoofBar(vMidIn, vMidFront, 0.2, 0.28);
     }
 
     // Continue BOTH inner & outer 0.75m x 0.75m concrete pillars straight upward + top steel cross-beam (Photo 3889647f)
