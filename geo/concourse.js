@@ -204,8 +204,16 @@ export function buildConcourse(scene, materials) {
         group.add(tube);
       }
     }
-    if (i === 0 || i === 7 || i === 14 || i === 22 || i === 29) {
-      const poolLight = new THREE.SpotLight(0xf0f4fa, 2.2, 13, Math.PI * 0.44, 0.85, 1.7);
+    if (isDutyLightOn) {
+      const isHomeBeacon = i === 14 || i === 15;
+      const poolLight = new THREE.SpotLight(
+        0xf0f4fa,
+        isHomeBeacon ? 22 : 7,
+        isHomeBeacon ? 14 : 10,
+        isHomeBeacon ? Math.PI * 0.42 : Math.PI * 0.38,
+        0.85,
+        1.5
+      );
       poolLight.position.set(mid.x, ceilingHeight - 0.15, mid.z);
       poolLight.target.position.set(mid.x, 0, mid.z);
       group.add(poolLight);
