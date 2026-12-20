@@ -639,17 +639,55 @@ export function buildInfield(scene, materials) {
       group.add(banner);
     }
 
-    // Scalloped arched canopy vault curving UPWARD (∩ shape) covering outer columns through full 3F stands
+    // Radial-tapered arched canopy vault (fan/trapezoid per bay so curved home-plate bays NEVER overlap!)
     if (i >= 1 && i <= 27) {
       const archR = len * 0.5;
-      const roofDepth = 16.5;
-      const archGeo = new THREE.CylinderGeometry(archR, archR, roofDepth, 12, 1, true, -Math.PI * 0.5, Math.PI);
-      archGeo.rotateX(-Math.PI / 2); // +Z -> +Y (arches UPWARD)
-      const arch = new THREE.Mesh(archGeo, canopyMat);
-      // Centered near inner pillar (+0.2m) so 16.5m depth spans -8.05m (outer columns) to +8.45m (3F front)
-      arch.position.set(midX + nx * 0.2, 10.1, midZ + nz * 0.2);
-      arch.lookAt(midX + nx * 10, 9.9, midZ + nz * 10);
-      group.add(arch);
+      const cantLen = 8.0;
+      const yBase = 10.05;
+      const yFrontBase = 10.28;
+      const yPeak = yBase + archR * 0.72;
+
+      const dir0 = new THREE.Vector3(a.x - p0.outer.x, 0, a.z - p0.outer.z).normalize();
+      const dir1 = new THREE.Vector3(b.x - p1.outer.x, 0, b.z - p1.outer.z).normalize();
+
+      const vOut0 = new THREE.Vector3(p0.outer.x, yBase, p0.outer.z);
+      const vOut1 = new THREE.Vector3(p1.outer.x, yBase, p1.outer.z);
+      const vIn0 = new THREE.Vector3(a.x, yBase, a.z);
+      const vIn1 = new THREE.Vector3(b.x, yBase, b.z);
+      const vFront0 = new THREE.Vector3(a.x + dir0.x * cantLen, yFrontBase, a.z + dir0.z * cantLen);
+      const vFront1 = new THREE.Vector3(b.x + dir1.x * cantLen, yFrontBase, b.z + dir1.z * cantLen);
+
+      // Build seamless tapered arched mesh spanning vOut0..vOut1 -> vFront0..vFront1
+      const uSegs = 10;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      for (let row = 0; row <= 1; row++) {
+        const edgeA = row === 0 ? vOut0 : vFront0;
+        const edgeB = row === 0 ? vOut1 : vFront1;
+        const baseH = row === 0 ? yBase : yFrontBase;
+        for (let s = 0; s <= uSegs; s++) {
+          const u = s / uSegs;
+          const px = THREE.MathUtils.lerp(edgeA.x, edgeB.x, u);
+          const pz = THREE.MathUtils.lerp(edgeA.z, edgeB.z, u);
+          const py = baseH + Math.sin(u * Math.PI) * archR * 0.92;
+          positions.push(px, py, pz);
+          uvs.push(u, row);
+        }
+      }
+      for (let s = 0; s < uSegs; s++) {
+        const i0 = s;
+        const i1 = s + 1;
+        const i2 = uSegs + 1 + s;
+        const i3 = uSegs + 2 + s;
+        indices.push(i0, i2, i1, i1, i2, i3);
+      }
+      const archGeo = new THREE.BufferGeometry();
+      archGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      archGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      archGeo.setIndex(indices);
+      archGeo.computeVertexNormals();
+      group.add(new THREE.Mesh(archGeo, canopyMat));
 
       const addRoofBar = (vA, vB, w = 0.14, h = 0.16) => {
         const vec = new THREE.Vector3().subVectors(vB, vA);
@@ -662,23 +700,16 @@ export function buildInfield(scene, materials) {
       };
 
       // "米" shaped arched steel rib truss between inner & outer columns (Photo 4cbfa91f)
-      const yBase = 10.05;
-      const yPeak = 10.05 + archR * 0.72;
-      const vIn0 = new THREE.Vector3(a.x, yBase, a.z);
-      const vIn1 = new THREE.Vector3(b.x, yBase, b.z);
-      const vOut0 = new THREE.Vector3(p0.outer.x, yBase, p0.outer.z);
-      const vOut1 = new THREE.Vector3(p1.outer.x, yBase, p1.outer.z);
       const vCenter = new THREE.Vector3(
         (vIn0.x + vIn1.x + vOut0.x + vOut1.x) * 0.25,
         yPeak,
         (vIn0.z + vIn1.z + vOut0.z + vOut1.z) * 0.25
       );
-      const vMidIn = new THREE.Vector3().addVectors(vIn0, vIn1).multiplyScalar(0.5).setY(yPeak);
-      const vMidOut = new THREE.Vector3().addVectors(vOut0, vOut1).multiplyScalar(0.5).setY(yPeak);
+      const vMidIn = new THREE.Vector3().addVectors(vIn0, vIn1).multiplyScalar(0.5).setY(yBase + archR * 0.92);
+      const vMidOut = new THREE.Vector3().addVectors(vOut0, vOut1).multiplyScalar(0.5).setY(yBase + archR * 0.92);
       const vMid0 = new THREE.Vector3().addVectors(vIn0, vOut0).multiplyScalar(0.5);
       const vMid1 = new THREE.Vector3().addVectors(vIn1, vOut1).multiplyScalar(0.5);
 
-      // X-diagonals + longitudinal ridge + transverse arch = "米"
       addRoofBar(vIn0, vCenter, 0.13, 0.15);
       addRoofBar(vCenter, vOut1, 0.13, 0.15);
       addRoofBar(vIn1, vCenter, 0.13, 0.15);
@@ -689,25 +720,19 @@ export function buildInfield(scene, materials) {
       addRoofBar(vCenter, vMidOut, 0.12, 0.14);
 
       // "H" cantilever steel frame rotated 90 deg with arched front rib hugging the canopy curve (Photo b2992a54)
-      const cantLen = 8.0;
-      const yFrontBase = 10.28;
-      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, yFrontBase, a.z + nz * cantLen);
-      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, yFrontBase, b.z + nz * cantLen);
       const vMidFront = new THREE.Vector3().addVectors(vFront0, vFront1).multiplyScalar(0.5);
-      vMidFront.y = yFrontBase + archR * 0.96;
+      vMidFront.y = yFrontBase + archR * 0.92;
 
       addRoofBar(vIn0, vIn1, 0.18, 0.24);
       addRoofBar(vMidIn, vMidFront, 0.2, 0.26);
 
-      // Curved front arch rib following the exact semicircular canopy edge
-      const archSegs = 10;
-      for (let s = 0; s < archSegs; s++) {
-        const tA = s / archSegs;
-        const tB = (s + 1) / archSegs;
+      for (let s = 0; s < uSegs; s++) {
+        const tA = s / uSegs;
+        const tB = (s + 1) / uSegs;
         const pA = new THREE.Vector3().lerpVectors(vFront0, vFront1, tA);
         const pB = new THREE.Vector3().lerpVectors(vFront0, vFront1, tB);
-        pA.y = yFrontBase + Math.sin(tA * Math.PI) * archR * 0.96;
-        pB.y = yFrontBase + Math.sin(tB * Math.PI) * archR * 0.96;
+        pA.y = yFrontBase + Math.sin(tA * Math.PI) * archR * 0.92;
+        pB.y = yFrontBase + Math.sin(tB * Math.PI) * archR * 0.92;
         addRoofBar(pA, pB, 0.18, 0.24);
       }
     }
