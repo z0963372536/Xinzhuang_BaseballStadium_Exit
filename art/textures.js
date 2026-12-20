@@ -707,6 +707,47 @@ export function createTactileTexture() {
   return tex;
 }
 
+/**
+ * Generates an off-white / warm eggshell oil-based painted concrete texture for pillars.
+ * Smooth semi-gloss roller texture without harsh grid seams.
+ */
+export function createOilPaintedPillarTexture(baseHex = '#dbd8cf') {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Warm off-white oil-paint base (not pure stark white)
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle vertical roller-pass sheen streaks
+  for (let i = 0; i < 48; i++) {
+    const x = (i * 43) % size;
+    const w = 14 + (i % 5) * 6;
+    const isLight = i % 2 === 0;
+    ctx.fillStyle = isLight ? 'rgba(255, 253, 248, 0.035)' : 'rgba(130, 126, 118, 0.025)';
+    ctx.fillRect(x, 0, w, size);
+  }
+
+  // Fine paint-roller stipple micro-texture (seamless wrap)
+  for (let i = 0; i < 5600; i++) {
+    const x = (i * 97) % size;
+    const y = (i * 193) % size;
+    const isLight = i % 3 !== 0;
+    ctx.fillStyle = isLight ? 'rgba(255, 255, 252, 0.045)' : 'rgba(110, 108, 102, 0.03)';
+    ctx.fillRect(x, y, 2, 3);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function shiftColor(hex, amount) {
   const num = parseInt(hex.slice(1), 16);
   const r = Math.min(255, Math.max(0, (num >> 16) + amount));

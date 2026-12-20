@@ -65,6 +65,12 @@ export function createPlayerController(camera, canvas, zoneBadgeEl) {
     getPosition() {
       return camera.position;
     },
+    getYaw() {
+      return state.yaw;
+    },
+    setFrozen(frozen) {
+      state.frozen = Boolean(frozen);
+    },
     update(dt) {
       camera.rotation.y = state.yaw;
       camera.rotation.x = state.pitch;
@@ -73,10 +79,12 @@ export function createPlayerController(camera, canvas, zoneBadgeEl) {
       forward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
       right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
 
-      if (keys.has('KeyW') || keys.has('ArrowUp')) move.add(forward);
-      if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(forward);
-      if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+      if (!state.frozen) {
+        if (keys.has('KeyW') || keys.has('ArrowUp')) move.add(forward);
+        if (keys.has('KeyS') || keys.has('ArrowDown')) move.sub(forward);
+        if (keys.has('KeyD') || keys.has('ArrowRight')) move.add(right);
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) move.sub(right);
+      }
 
       if (move.lengthSq() > 0) {
         move.normalize();

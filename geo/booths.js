@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PILLAR_PAIRS } from './layout.js';
-import { createOverheadSignTexture, createGuardiansPillarTexture } from '../posters.js';
+import { createOverheadSignTexture, createB6StairSignTexture, createEntranceGateSignTexture, createGuardiansPillarTexture } from '../posters.js';
 import { createWoodPlankTexture } from '../art/textures.js';
 
 /**
@@ -79,7 +79,8 @@ export function buildBooths(scene, materials) {
   // 4. Recessed shop booths at:
   //    - bay 25 (右11-12) & symmetric bay 3 (左11-12)
   //    - bay 18 (右4-5, front 1st-base booth 10)
-  for (const bayIdx of [25, 3, 18]) {
+  //    - bay 8 (左6-7), bay 10 (左4-5), bay 20 (右6-7)
+  for (const bayIdx of [25, 3, 18, 8, 10, 20]) {
     const p0 = PILLAR_PAIRS[bayIdx];
     const p1 = PILLAR_PAIRS[bayIdx + 1];
     if (!p0 || !p1) continue;
@@ -99,23 +100,8 @@ export function buildBooths(scene, materials) {
     group.add(booth);
   }
 
-  // 5. Connect remaining outer-pillar bays with matching tiled building walls
-  //    (keep Grand Entrance bay 14, flanking bays 13, 15, and 5-6 gate bays 9, 19 separate)
+  // 5. Stripe material shared with recessed gate bays
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xd4a992, roughness: 0.68 });
-  const ventMat = new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: 0.6 });
-  for (const bayIdx of [8, 10, 20]) {
-    const p0 = PILLAR_PAIRS[bayIdx];
-    const p1 = PILLAR_PAIRS[bayIdx + 1];
-    if (!p0 || !p1) continue;
-    group.add(
-      createConnectingWall(p0, p1, {
-        whiteTileWallMat,
-        steelDoorMat,
-        stripeMat,
-        ventMat,
-      }, bayIdx % 2 === 0)
-    );
-  }
 
   // 5a. Fubon Guardians Coin-Operated Lockers (投幣式置物櫃) at 左3-左4 (bay 11, Photo b76c2e51)
   group.add(createLockerBank(PILLAR_PAIRS[11], PILLAR_PAIRS[12], materials));
@@ -158,15 +144,32 @@ export function buildBooths(scene, materials) {
       })
     );
 
-    if (cfg.bayIdx === 24 || cfg.bayIdx === 4) {
-      const signTex = createOverheadSignTexture(cfg.signLeft, cfg.signRight);
-      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+    if (cfg.bayIdx === 24) {
+      const outMat = new THREE.MeshBasicMaterial({ map: createB6StairSignTexture(false) });
+      const homeMat = new THREE.MeshBasicMaterial({ map: createB6StairSignTexture(true) });
+      const edgeMat = new THREE.MeshBasicMaterial({ color: 0x132a57 });
       const mid = {
         x: (p0.inner.x + p0.outer.x) * 0.5,
         z: (p0.inner.z + p0.outer.z) * 0.5,
       };
       const beamAngle = Math.atan2(p0.outer.x - p0.inner.x, p0.outer.z - p0.inner.z);
-      const dirSign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 3.8), signMat);
+      const lx = Math.cos(beamAngle);
+      const lz = -Math.sin(beamAngle);
+      const toHomeX = PILLAR_PAIRS[14].outer.x - p0.outer.x;
+      const toHomeZ = PILLAR_PAIRS[14].outer.z - p0.outer.z;
+      const plusXFacesHome = lx * toHomeX + lz * toHomeZ >= 0;
+
+      const dirSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.52, 3.8),
+        [
+          plusXFacesHome ? outMat : homeMat,
+          plusXFacesHome ? homeMat : outMat,
+          edgeMat,
+          edgeMat,
+          edgeMat,
+          edgeMat,
+        ]
+      );
       dirSign.position.set(mid.x, 3.65, mid.z);
       dirSign.rotation.y = beamAngle;
       group.add(dirSign);
@@ -524,52 +527,59 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
   const elevCabMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.45, metalness: 0.35 });
   const elevZ = midZ + elevOffset - 0.01;
 
-  // Left, right, back, and top walls forming an open walk-in elevator shaft (opening = 1.4m wide)
-  for (const sx of [-1.02, 1.02]) {
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.62, 4.5, 2.0), elevMat);
-    sideWall.position.set(midX + sx, 2.25, midZ + elevOffset + 1.0);
+  // Wider solid elevator concrete wall (3.64m wide, flush with blue header) + recessed shaft pocket
+  const doorPocketZ = elevZ + 0.16;
+  for (const sx of [-1.26, 1.26]) {
+    // Front wall flanking the recessed doorway (leaves a 0.16m pocket behind it for sliding doors)
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(1.12, 4.5, 0.14), elevMat);
+    frontWall.position.set(midX + sx, 2.25, elevZ + 0.05);
+    entGroup.add(frontWall);
+
+    // Deeper shaft side wall behind the pocket
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(1.12, 4.5, 1.95), elevMat);
+    sideWall.position.set(midX + sx, 2.25, doorPocketZ + 1.05);
     entGroup.add(sideWall);
   }
-  const backElevWall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.5, 0.28), elevCabMat);
-  backElevWall.position.set(midX, 2.25, midZ + elevOffset + 1.9);
+  const backElevWall = new THREE.Mesh(new THREE.BoxGeometry(3.64, 4.5, 0.28), elevCabMat);
+  backElevWall.position.set(midX, 2.25, doorPocketZ + 1.95);
   entGroup.add(backElevWall);
-  const topElevWall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.65, 2.0), elevMat);
-  topElevWall.position.set(midX, 3.675, midZ + elevOffset + 1.0);
+  const topElevWall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.75, 2.1), elevMat);
+  topElevWall.position.set(midX, 3.625, elevZ + 1.05);
   entGroup.add(topElevWall);
 
   const elevCabFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.45, 1.9),
+    new THREE.PlaneGeometry(1.45, 2.05),
     new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6 })
   );
   elevCabFloor.rotation.x = -Math.PI / 2;
-  elevCabFloor.position.set(midX, 0.01, midZ + elevOffset + 0.95);
+  elevCabFloor.position.set(midX, 0.01, doorPocketZ + 0.95);
   entGroup.add(elevCabFloor);
 
   const elevLight = new THREE.PointLight(0xe0f2fe, 2.4, 6);
-  elevLight.position.set(midX, 2.75, midZ + elevOffset + 0.85);
+  elevLight.position.set(midX, 2.75, doorPocketZ + 0.85);
   entGroup.add(elevLight);
 
-  // Brushed stainless steel open door jamb + slid-open door panels + call button + accessibility sign
+  // Recessed brushed stainless steel door jamb + pocket-mounted sliding doors + call button + signs
   const doorMat = new THREE.MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.25, metalness: 0.85 });
   const jambMat = new THREE.MeshStandardMaterial({ color: 0x8e959e, roughness: 0.3, metalness: 0.8 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x262b33, roughness: 0.5, metalness: 0.6 });
 
-  const topJamb = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.08), jambMat);
-  topJamb.position.set(midX, 2.74, elevZ);
+  const topJamb = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.2), jambMat);
+  topJamb.position.set(midX, 2.75, elevZ + 0.08);
   entGroup.add(topJamb);
   for (const sx of [-0.72, 0.72]) {
-    const sideJamb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.74, 0.08), jambMat);
-    sideJamb.position.set(midX + sx, 1.37, elevZ);
+    const sideJamb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.74, 0.2), jambMat);
+    sideJamb.position.set(midX + sx, 1.37, elevZ + 0.08);
     entGroup.add(sideJamb);
   }
 
-  // Animated 2-panel center-opening stainless steel doors (slide open when player approaches)
+  // Animated 2-panel center-opening stainless steel doors recessed inside the wall pocket
   const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.71, 2.68, 0.045), doorMat);
-  leftDoor.position.set(midX - 0.355, 1.34, elevZ - 0.01);
+  leftDoor.position.set(midX - 0.355, 1.34, doorPocketZ);
   entGroup.add(leftDoor);
 
   const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.71, 2.68, 0.045), doorMat);
-  rightDoor.position.set(midX + 0.355, 1.34, elevZ - 0.01);
+  rightDoor.position.set(midX + 0.355, 1.34, doorPocketZ);
   entGroup.add(rightDoor);
 
   entGroup.userData.elevatorDoors = {
@@ -588,7 +598,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
   const mqMat = new THREE.MeshBasicMaterial({ map: mqTex });
 
   const mqInside = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.24), mqMat);
-  mqInside.position.set(midX, 2.62, elevZ + 0.08);
+  mqInside.position.set(midX, 2.62, doorPocketZ + 0.1);
   entGroup.add(mqInside);
 
   entGroup.userData.inningMarquee = {
@@ -596,44 +606,38 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     tex: mqTex,
   };
 
-  // Right of door: stainless call button faceplate + dark-blue plaque
+  // Right of door on front concrete wall: stainless call button faceplate + dark-blue plaque
   const callPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.02), doorMat);
-  callPlate.position.set(midX + 0.82, 1.05, elevZ - 0.02);
+  callPlate.position.set(midX + 0.94, 1.05, elevZ - 0.025);
   entGroup.add(callPlate);
   const plaque = new THREE.Mesh(
     new THREE.BoxGeometry(0.28, 0.14, 0.02),
     new THREE.MeshStandardMaterial({ color: 0x16346e, roughness: 0.45 })
   );
-  plaque.position.set(midX + 0.84, 1.38, elevZ - 0.02);
+  plaque.position.set(midX + 0.96, 1.38, elevZ - 0.025);
   entGroup.add(plaque);
 
-  // Left of door: intercom box + square blue accessibility/elevator sign
+  // Left of door on front concrete wall: intercom box + square blue accessibility/elevator sign
   const intercom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.03), doorMat);
-  intercom.position.set(midX - 0.82, 1.1, elevZ - 0.02);
+  intercom.position.set(midX - 0.94, 1.1, elevZ - 0.025);
   entGroup.add(intercom);
   const accessSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.22, 0.22, 0.02),
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })
   );
-  accessSign.position.set(midX - 0.82, 2.05, elevZ - 0.02);
+  accessSign.position.set(midX - 0.94, 2.05, elevZ - 0.025);
   entGroup.add(accessSign);
 
-  // Symmetrical dark-metal vertical-bar security gates flanking the elevator shaft
+  // Symmetrical dark-metal vertical-bar security gates flanking the wider elevator wall
   for (const sideSign of [-1, 1]) {
-    const gx = midX + sideSign * 1.98;
-    const gateFrame = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.1, 0.06), darkMetalMat);
-    gateFrame.position.set(gx, 1.55, elevZ);
-    // Use vertical bars instead of a solid slab
-    gateFrame.visible = false;
-    entGroup.add(gateFrame);
-
+    const gx = midX + sideSign * 2.22;
     for (const ry of [0.05, 2.3, 3.08]) {
-      const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.05), darkMetalMat);
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.05, 0.05), darkMetalMat);
       hBar.position.set(gx, ry, elevZ);
       entGroup.add(hBar);
     }
-    for (let b = 0; b <= 6; b++) {
-      const bx = gx - 0.55 + (b / 6) * 1.1;
+    for (let b = 0; b <= 4; b++) {
+      const bx = gx - 0.36 + (b / 4) * 0.72;
       const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.08, 0.03), darkMetalMat);
       vBar.position.set(bx, 1.54, elevZ);
       entGroup.add(vBar);
@@ -698,10 +702,10 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     side: THREE.DoubleSide,
   });
 
-  for (const [pa, pb, isCenter] of [
-    [pL2, pL, false],
-    [pL, pR, true],
-    [pR, pR2, false],
+  for (const [pa, pb, isCenter, gateSide] of [
+    [pL2, pL, false, 'left'],
+    [pL, pR, true, null],
+    [pR, pR2, false, 'right'],
   ]) {
     const ax = pa.outer.x + pa.outNormal.x * elevOffset;
     const az = pa.outer.z + pa.outNormal.z * elevOffset;
@@ -780,8 +784,8 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
       gate.rotation.y = bAngle + Math.PI / 2;
       entGroup.add(gate);
 
-      // Wide overhead directional sign ("D1-13  E  B1-11  |  A1-13  C1-13")
-      const signTex = createOverheadSignTexture('D1-13 · E · B1-11', 'A1-13 · C1-13');
+      // Wide overhead directional sign matching Photos 0fadc794 / 41405f1e
+      const signTex = createEntranceGateSignTexture(gateSide);
       const signMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.1, 0.54, 4.2),
         new THREE.MeshBasicMaterial({ map: signTex })

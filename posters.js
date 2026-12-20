@@ -105,6 +105,348 @@ export function createOverheadSignTexture(leftLabel, rightLabel) {
   return tex;
 }
 
+function createThreeSectionSignTexture(drawFn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#132a57';
+  ctx.fillRect(0, 0, 1024, 192);
+
+  ctx.strokeStyle = '#6ea0f5';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 1016, 184);
+
+  const drawCircleIcon = (cx, cy, r, drawGlyph) => {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#132a57';
+    ctx.fillStyle = '#132a57';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    drawGlyph(cx, cy, r);
+    ctx.restore();
+  };
+
+  const drawUpArrow = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 16);
+    ctx.lineTo(cx, cy - 15);
+    ctx.moveTo(cx - 12, cy - 3);
+    ctx.lineTo(cx, cy - 16);
+    ctx.lineTo(cx + 12, cy - 3);
+    ctx.stroke();
+  };
+
+  const drawRightArrow = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy);
+    ctx.lineTo(cx + 15, cy);
+    ctx.moveTo(cx + 3, cy - 12);
+    ctx.lineTo(cx + 16, cy);
+    ctx.lineTo(cx + 3, cy + 12);
+    ctx.stroke();
+  };
+
+  const drawLeftArrow = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + 16, cy);
+    ctx.lineTo(cx - 15, cy);
+    ctx.moveTo(cx - 3, cy - 12);
+    ctx.lineTo(cx - 16, cy);
+    ctx.lineTo(cx - 3, cy + 12);
+    ctx.stroke();
+  };
+
+  const drawStairsGlyph = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy + 14);
+    ctx.lineTo(cx - 6, cy + 14);
+    ctx.lineTo(cx - 6, cy + 5);
+    ctx.lineTo(cx + 4, cy + 5);
+    ctx.lineTo(cx + 4, cy - 4);
+    ctx.lineTo(cx + 14, cy - 4);
+    ctx.lineTo(cx + 14, cy - 13);
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, cy - 1);
+    ctx.lineTo(cx - 1, cy - 13);
+    ctx.moveTo(cx - 8, cy - 13);
+    ctx.lineTo(cx - 1, cy - 13);
+    ctx.lineTo(cx - 1, cy - 6);
+    ctx.stroke();
+  };
+
+  const drawDivider = (x) => {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, 34);
+    ctx.lineTo(x, 158);
+    ctx.stroke();
+  };
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  drawFn(ctx, { drawCircleIcon, drawUpArrow, drawRightArrow, drawLeftArrow, drawStairsGlyph, drawDivider });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Creates the 3-section Xinzhuang Stadium overhead sign at B6:
+ * - reverse = false (looking toward outfield): ↑ B6 - B11 | D1 - D13 (stairs) | 洗手間 →
+ * - reverse = true  (looking toward home plate): ← 洗手間 | (stairs) D1 - D13 | B6 - B1 ↑
+ */
+export function createB6StairSignTexture(reverse = false) {
+  return createThreeSectionSignTexture((ctx, { drawCircleIcon, drawUpArrow, drawRightArrow, drawLeftArrow, drawStairsGlyph, drawDivider }) => {
+    if (!reverse) {
+      drawCircleIcon(68, 96, 30, drawUpArrow);
+      ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+      ctx.fillText('B6 - B11', 114, 98);
+      drawDivider(352);
+
+      ctx.fillText('D1 - D13', 382, 98);
+      drawCircleIcon(642, 96, 30, drawStairsGlyph);
+      drawDivider(702);
+
+      ctx.font = 'bold 46px "Noto Sans TC", sans-serif';
+      ctx.fillText('洗手間', 732, 98);
+      drawCircleIcon(944, 96, 30, drawRightArrow);
+    } else {
+      drawCircleIcon(68, 96, 30, drawLeftArrow);
+      ctx.font = 'bold 46px "Noto Sans TC", sans-serif';
+      ctx.fillText('洗手間', 114, 98);
+      drawDivider(290);
+
+      drawCircleIcon(342, 96, 30, drawStairsGlyph);
+      ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+      ctx.fillText('D1 - D13', 392, 98);
+      drawDivider(650);
+
+      ctx.fillText('B6 - B1', 686, 98);
+      drawCircleIcon(944, 96, 30, drawUpArrow);
+    }
+  });
+}
+
+/**
+ * Creates the 3-section Xinzhuang Stadium overhead sign at B7:
+ * - reverse = false (looking toward outfield): ↑ B7 - B11 | (blank) | D1 - D13 (stairs)
+ * - reverse = true  (looking toward home plate): (stairs) D1 - D13 | ↑ 洗手間 | B7 - B1 ↑
+ */
+export function createB7StairSignTexture(reverse = false) {
+  return createThreeSectionSignTexture((ctx, { drawCircleIcon, drawUpArrow, drawStairsGlyph, drawDivider }) => {
+    if (!reverse) {
+      drawCircleIcon(68, 96, 30, drawUpArrow);
+      ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+      ctx.fillText('B7 - B11', 114, 98);
+      drawDivider(356);
+      // Middle section intentionally blank
+      drawDivider(638);
+
+      ctx.fillText('D1 - D13', 670, 98);
+      drawCircleIcon(944, 96, 30, drawStairsGlyph);
+    } else {
+      drawCircleIcon(68, 96, 30, drawStairsGlyph);
+      ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+      ctx.fillText('D1 - D13', 114, 98);
+      drawDivider(366);
+
+      drawCircleIcon(412, 96, 30, drawUpArrow);
+      ctx.font = 'bold 46px "Noto Sans TC", sans-serif';
+      ctx.fillText('洗手間', 456, 98);
+      drawDivider(642);
+
+      ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+      ctx.fillText('B7 - B1', 680, 98);
+      drawCircleIcon(944, 96, 30, drawUpArrow);
+    }
+  });
+}
+
+/**
+ * Creates a symmetric 3-section Xinzhuang Stadium sign for concourse bays
+ * (A3/A5/A7 on Left wing, B5 on Right wing) with accurate arrow directions.
+ */
+export function createWingSectionSignTexture({ left, mid, right }) {
+  return createThreeSectionSignTexture((ctx, icons) => {
+    const drawCell = (cell, xStart, xEnd, isFirst) => {
+      if (!cell) return;
+      const { icon, label, iconPos = 'left', fontSize = 46 } = cell;
+      const iconFn =
+        icon === 'up'
+          ? icons.drawUpArrow
+          : icon === 'left'
+            ? icons.drawLeftArrow
+            : icon === 'right'
+              ? icons.drawRightArrow
+              : icon === 'stairs'
+                ? icons.drawStairsGlyph
+                : null;
+
+      const cxLeft = xStart + 44;
+      const cxRight = xEnd - 44;
+      ctx.font = `bold ${fontSize}px "Noto Sans TC", sans-serif`;
+
+      if (iconFn && iconPos === 'left') {
+        icons.drawCircleIcon(cxLeft, 96, 30, iconFn);
+        ctx.fillText(label, cxLeft + 46, 98);
+      } else if (iconFn && iconPos === 'right') {
+        ctx.fillText(label, isFirst ? 44 : xStart + 24, 98);
+        icons.drawCircleIcon(cxRight, 96, 30, iconFn);
+      } else {
+        ctx.fillText(label, xStart + 24, 98);
+      }
+    };
+
+    drawCell(left, 24, 356, true);
+    icons.drawDivider(356);
+    drawCell(mid, 356, 668, false);
+    icons.drawDivider(668);
+    drawCell(right, 668, 988, false);
+  });
+}
+
+/**
+ * Creates the wide Home-Plate Grand Entrance overhead sign (side: 'left' | 'right'):
+ * - 'left'  (Photo 0fadc794): [stairs] D1-D13 ← B1-B11   A1-A11 → C1-C13 [stairs] | ↑ 出口
+ * - 'right' (Photo 41405f1e): ↑ 出口 | [stairs] D1-D13 ← B1-B11   A1-A11 → C1-C13 [stairs]
+ */
+export function createEntranceGateSignTexture(side) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#132a57';
+  ctx.fillRect(0, 0, 1280, 192);
+  ctx.strokeStyle = '#6ea0f5';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 1272, 184);
+
+  const drawCircleIcon = (cx, cy, r, drawGlyph) => {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#132a57';
+    ctx.fillStyle = '#132a57';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    drawGlyph(cx, cy);
+    ctx.restore();
+  };
+
+  const drawUp = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 13);
+    ctx.lineTo(cx, cy - 12);
+    ctx.moveTo(cx - 10, cy - 2);
+    ctx.lineTo(cx, cy - 13);
+    ctx.lineTo(cx + 10, cy - 2);
+    ctx.stroke();
+  };
+  const drawLeft = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + 13, cy);
+    ctx.lineTo(cx - 12, cy);
+    ctx.moveTo(cx - 2, cy - 10);
+    ctx.lineTo(cx - 13, cy);
+    ctx.lineTo(cx - 2, cy + 10);
+    ctx.stroke();
+  };
+  const drawRight = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, cy);
+    ctx.lineTo(cx + 12, cy);
+    ctx.moveTo(cx + 2, cy - 10);
+    ctx.lineTo(cx + 13, cy);
+    ctx.lineTo(cx + 2, cy + 10);
+    ctx.stroke();
+  };
+  const drawStairs = (cx, cy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, cy + 11);
+    ctx.lineTo(cx - 5, cy + 11);
+    ctx.lineTo(cx - 5, cy + 4);
+    ctx.lineTo(cx + 3, cy + 4);
+    ctx.lineTo(cx + 3, cy - 3);
+    ctx.lineTo(cx + 12, cy - 3);
+    ctx.lineTo(cx + 12, cy - 11);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, cy - 1);
+    ctx.lineTo(cx - 1, cy - 11);
+    ctx.moveTo(cx - 7, cy - 11);
+    ctx.lineTo(cx - 1, cy - 11);
+    ctx.lineTo(cx - 1, cy - 5);
+    ctx.stroke();
+  };
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  const drawMainBlock = (x0) => {
+    drawCircleIcon(x0 + 32, 96, 25, drawStairs);
+    ctx.font = 'bold 38px "Noto Sans TC", sans-serif';
+    ctx.fillText('D1-D13', x0 + 68, 98);
+    drawCircleIcon(x0 + 234, 96, 25, drawLeft);
+    ctx.fillText('B1-B11', x0 + 270, 98);
+
+    // Center gap between B1-B11 and A1-A11
+    ctx.fillText('A1-A11', x0 + 470, 98);
+    drawCircleIcon(x0 + 634, 96, 25, drawRight);
+    ctx.fillText('C1-C13', x0 + 670, 98);
+    drawCircleIcon(x0 + 834, 96, 25, drawStairs);
+  };
+
+  const drawExitBlock = (x0) => {
+    drawCircleIcon(x0 + 34, 96, 26, drawUp);
+    ctx.font = 'bold 44px "Noto Sans TC", sans-serif';
+    ctx.fillText('出口', x0 + 76, 98);
+  };
+
+  const drawDiv = (x) => {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, 34);
+    ctx.lineTo(x, 158);
+    ctx.stroke();
+  };
+
+  if (side === 'left') {
+    drawMainBlock(30);
+    drawDiv(920);
+    drawExitBlock(964);
+  } else {
+    drawExitBlock(34);
+    drawDiv(274);
+    drawMainBlock(320);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 /**
  * Creates a vertical Fubon Guardians pillar branding texture.
  */

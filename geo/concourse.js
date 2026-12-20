@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
 import { createSafetyNetTexture } from '../art/textures.js';
-import { createOverheadSignTexture } from '../posters.js';
+import { createOverheadSignTexture, createB7StairSignTexture, createWingSectionSignTexture } from '../posters.js';
 
 /**
  * Lays the 20x20 tartan main floor at y = 0 from inner pillar line -> outer pillar line,
@@ -176,7 +176,7 @@ export function buildConcourse(scene, materials) {
     }
 
     // Overhead hanging directional signs on selected concourse cross-beams (Photos d9fa092b / a47bddb6 / 63b2058f)
-    if (i === 4 || i === 7 || i === 10 || i === 13 || i === 16 || i === 22 || i === 25) {
+    if (i === 4 || i === 7 || i === 8 || i === 13 || i === 16 || i === 22 || i === 25) {
       let towardHomeLeft, towardHomeRight, towardOutLeft, towardOutRight;
       if (i === 13) {
         // Looking toward home plate (Photo a47bddb6)
@@ -202,8 +202,94 @@ export function buildConcourse(scene, materials) {
         towardOutRight = '3F D1–D13 區  樓梯 →';
       }
 
-      const homeTex = createOverheadSignTexture(towardHomeLeft, towardHomeRight);
-      const outTex = createOverheadSignTexture(towardOutLeft, towardOutRight);
+      const WING_SIGN_CONFIGS = {
+        4: {
+          out: {
+            left: { icon: 'stairs', label: 'C1 - C13', iconPos: 'left' },
+            mid: null,
+            right: { icon: 'up', label: 'A7 - A11', iconPos: 'right' },
+          },
+          home: {
+            left: { icon: 'up', label: 'A7 - A1', iconPos: 'left' },
+            mid: { icon: 'up', label: '洗手間', iconPos: 'left', fontSize: 44 },
+            right: { icon: 'stairs', label: 'C1 - C13', iconPos: 'right' },
+          },
+        },
+        7: {
+          out: {
+            left: { icon: 'left', label: '洗手間', iconPos: 'left', fontSize: 44 },
+            mid: { icon: 'stairs', label: 'C1 - C13', iconPos: 'left' },
+            right: { icon: 'up', label: 'A5 - A11', iconPos: 'right' },
+          },
+          home: {
+            left: { icon: 'up', label: 'A5 - A1', iconPos: 'left' },
+            mid: { icon: 'stairs', label: 'C1 - C13', iconPos: 'right' },
+            right: { icon: 'right', label: '洗手間', iconPos: 'right', fontSize: 44 },
+          },
+        },
+        8: {
+          out: {
+            left: { icon: 'left', label: '洗手間', iconPos: 'left', fontSize: 44 },
+            mid: { icon: 'stairs', label: 'C1 - C13', iconPos: 'left' },
+            right: { icon: 'up', label: 'A4 - A11', iconPos: 'right' },
+          },
+          home: {
+            left: { icon: 'up', label: 'A4 - A1', iconPos: 'left' },
+            mid: { icon: 'stairs', label: 'C1 - C13', iconPos: 'right' },
+            right: { icon: 'right', label: '洗手間', iconPos: 'right', fontSize: 44 },
+          },
+        },
+        13: {
+          out: {
+            left: { icon: 'up', label: '洗手間', iconPos: 'left', fontSize: 44 },
+            mid: { icon: 'up', label: 'A2-11·C', iconPos: 'left', fontSize: 40 },
+            right: { icon: 'right', label: 'A1', iconPos: 'right' },
+          },
+          home: {
+            left: { icon: 'left', label: 'A1', iconPos: 'left' },
+            mid: { icon: 'up', label: 'B1-11·D', iconPos: 'left', fontSize: 40 },
+            right: { icon: 'right', label: '出口', iconPos: 'right', fontSize: 44 },
+          },
+        },
+        16: {
+          out: {
+            left: { icon: 'left', label: 'B1', iconPos: 'left' },
+            mid: { icon: 'up', label: 'B2-11·D', iconPos: 'left', fontSize: 40 },
+            right: { icon: 'up', label: '洗手間', iconPos: 'right', fontSize: 44 },
+          },
+          home: {
+            left: { icon: 'left', label: '出口', iconPos: 'left', fontSize: 44 },
+            mid: { icon: 'up', label: 'A1-11·C', iconPos: 'left', fontSize: 40 },
+            right: { icon: 'right', label: 'B1', iconPos: 'right' },
+          },
+        },
+        22: {
+          out: {
+            left: { icon: 'up', label: 'B5 - B11', iconPos: 'left' },
+            mid: { icon: 'stairs', label: 'D1 - D13', iconPos: 'right' },
+            right: { icon: 'right', label: '洗手間', iconPos: 'right', fontSize: 44 },
+          },
+          home: {
+            left: { icon: 'left', label: '洗手間', iconPos: 'left', fontSize: 44 },
+            mid: { icon: 'stairs', label: 'D1 - D13', iconPos: 'left' },
+            right: { icon: 'up', label: 'B5 - B1', iconPos: 'right' },
+          },
+        },
+      };
+
+      const wingCfg = WING_SIGN_CONFIGS[i];
+      const homeTex =
+        i === 25
+          ? createB7StairSignTexture(true)
+          : wingCfg
+            ? createWingSectionSignTexture(wingCfg.home)
+            : createOverheadSignTexture(towardHomeLeft, towardHomeRight);
+      const outTex =
+        i === 25
+          ? createB7StairSignTexture(false)
+          : wingCfg
+            ? createWingSectionSignTexture(wingCfg.out)
+            : createOverheadSignTexture(towardOutLeft, towardOutRight);
       const edgeMat = new THREE.MeshBasicMaterial({ color: 0x132a57 });
       const homeMat = new THREE.MeshBasicMaterial({ map: homeTex });
       const outMat = new THREE.MeshBasicMaterial({ map: outTex });

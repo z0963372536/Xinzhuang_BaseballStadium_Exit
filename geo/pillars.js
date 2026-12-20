@@ -13,11 +13,12 @@ export function buildPillars(scene, materials) {
   const collarGeo = new THREE.BoxGeometry(0.84, 0.55, 0.84);
   const collarMat = new THREE.MeshStandardMaterial({ color: 0xcdcbc2, roughness: 0.85 });
 
+  const pillarMat = materials.pillarPaintMat || materials.concreteMat;
   for (let i = 0; i < PILLAR_PAIRS.length; i++) {
     const p = PILLAR_PAIRS[i];
     const pAngle = Math.atan2(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
 
-    const innerPillar = new THREE.Mesh(pillarGeo, materials.concreteMat);
+    const innerPillar = new THREE.Mesh(pillarGeo, pillarMat);
     innerPillar.position.set(p.inner.x, ceilingHeight / 2, p.inner.z);
     innerPillar.rotation.y = pAngle;
     innerPillar.castShadow = true;
@@ -72,7 +73,7 @@ export function buildPillars(scene, materials) {
       group.add(signGroup);
     }
 
-    const outerPillar = new THREE.Mesh(pillarGeo, materials.concreteMat);
+    const outerPillar = new THREE.Mesh(pillarGeo, pillarMat);
     outerPillar.position.set(p.outer.x, ceilingHeight / 2, p.outer.z);
     outerPillar.rotation.y = pAngle;
     outerPillar.castShadow = true;

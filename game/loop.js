@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PILLAR_PAIRS } from '../geo/layout.js';
+import { createNightAmbience } from './nightAudio.js';
 
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
@@ -8,6 +9,7 @@ import { PILLAR_PAIRS } from '../geo/layout.js';
  * - Mode C ('random_elevator'): Random Left (A1 -> A11) or Right (B1 -> B11) from home-plate elevator
  */
 export function createGameLoop({ scene, player, materials, groups, ui }) {
+  const nightAmbience = createNightAmbience();
   const state = {
     phase: 'intro_walk', // 'intro_walk' | 'intro_panel' | 'intro_ding' | 'playing'
     introStep: 0,
@@ -26,44 +28,34 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     transitioning: false,
     finished: false,
     dingTimer: 0,
-    debug: false,
-  };
-
-  const ANOMALY_NAMES = {
-    red_lights: '全區紅燈警戒',
-    giant_baseball: '大廳漂浮巨型棒球',
-    shadow_figure: '遠端黑影',
-    floating_chairs: '漂浮藍椅',
-    blood_puddle: '地面血漬',
-    glowing_eyes: '樓梯紅眼',
-    flipped_signs: '2F 區號牌上下顛倒',
-    blinding_tower: '深夜燈柱暴亮',
-    blue_power_scoreboard: '外野 BLUE POWER 大螢幕',
+    closingTimer: 0,
   };
 
   function playElevatorDing() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const playTone = (freq, startOffset, dur) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
-        gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
-        gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + startOffset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + startOffset + dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + startOffset);
-        osc.stop(ctx.currentTime + startOffset + dur);
-      };
-      playTone(880, 0, 0.9);
-      playTone(1318.5, 0.16, 1.15);
-    } catch {
-      // Ignore audio errors if blocked by browser policy
-    }
+    nightAmbience.playElevatorDing(() => {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const playTone = (freq, startOffset, dur) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + startOffset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + startOffset + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + startOffset);
+          osc.stop(ctx.currentTime + startOffset + dur);
+        };
+        playTone(880, 0, 0.9);
+        playTone(1318.5, 0.16, 1.15);
+      } catch {
+        // Ignore audio errors if blocked by browser policy
+      }
+    });
   }
 
   function setSubtitle(text) {
@@ -89,6 +81,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
   // Find animated elevator doors & LED inning marquee in boothsGroup
   let elevatorDoors = null;
+  let prevDoorWantOpen = null;
   let inningMarquee = null;
   if (groups.booths) {
     groups.booths.traverse((obj) => {
@@ -158,7 +151,15 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     barrierGroup.rotation.y = angle + Math.PI / 2;
   }
 
+  const savedLights = new Map();
+  const tmpLightPos = new THREE.Vector3();
+  let blackoutPending = false;
+
   function clearAnomalies() {
+    blackoutPending = false;
+    for (const [light, origInt] of savedLights.entries()) {
+      light.intensity = origInt;
+    }
     while (anomalyGroup.children.length > 0) {
       const child = anomalyGroup.children.pop();
       anomalyGroup.remove(child);
@@ -206,13 +207,17 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'flipped_signs',
       'blinding_tower',
       'blue_power_scoreboard',
+      'blackout_elevator',
     ];
     const pick = anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
 
     // Global / center-field anomalies count for BOTH sides; wing-specific anomalies only count on their own side
     const isCenterAnomaly =
-      pick === 'red_lights' || pick === 'flipped_signs' || pick === 'blue_power_scoreboard';
+      pick === 'red_lights' ||
+      pick === 'flipped_signs' ||
+      pick === 'blue_power_scoreboard' ||
+      pick === 'blackout_elevator';
     state.anomalyScope = isCenterAnomaly ? 'center' : wing;
 
     if (pick === 'red_lights') {
@@ -322,6 +327,24 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         m.color.setHex(0xffffff);
         m.needsUpdate = true;
       }
+    } else if (pick === 'blackout_elevator') {
+      // Cache all non-elevator lights once, then snap them off with a heavy floodlight breaker sound
+      scene.traverse((obj) => {
+        if (!obj.isLight) return;
+        let p = obj.parent;
+        while (p) {
+          if (p === anomalyGroup) return;
+          p = p.parent;
+        }
+        obj.getWorldPosition(tmpLightPos);
+        const distToElev = Math.hypot(tmpLightPos.x, tmpLightPos.z - -7.4);
+        if (distToElev < 3.6) return; // Keep elevator cab light on!
+        if (!savedLights.has(obj)) {
+          savedLights.set(obj, obj.intensity);
+        }
+      });
+
+      blackoutPending = true;
     }
   }
 
@@ -332,27 +355,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     if (ui.modeBadge) {
       ui.modeBadge.textContent =
         state.mode === 'single' ? 'A：單側模式' : 'B：雙側模式';
-    }
-    if (ui.debugBanner) {
-      if (!state.debug) {
-        ui.debugBanner.classList.add('hidden');
-      } else {
-        ui.debugBanner.classList.remove('hidden');
-        if (!state.hasAnomaly) {
-          ui.debugBanner.textContent = 'DEBUG：本局正常（無異變）';
-        } else if (state.pendingWingAnomaly) {
-          ui.debugBanner.textContent = 'DEBUG：本局有異變（將於選邊後生成於該側）';
-        } else {
-          const name = ANOMALY_NAMES[state.anomalyId] || state.anomalyId;
-          const scopeLabel =
-            state.anomalyScope === 'center'
-              ? '全場／中央'
-              : state.anomalyScope === 'left'
-                ? '左側 A 區'
-                : '右側 B 區';
-          ui.debugBanner.textContent = `DEBUG：${name}（${scopeLabel}）`;
-        }
-      }
     }
   }
 
@@ -366,7 +368,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     setTimeout(() => ui.toastEl.classList.remove('visible'), 2600);
   }
 
-  function setupRound(resetInning = false) {
+  function setupRound(resetInning = false, keepView = false) {
     if (resetInning) {
       state.inning = 1;
       state.finished = false;
@@ -423,7 +425,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       elevatorDoors.left.position.x = elevatorDoors.midX - 0.355;
       elevatorDoors.right.position.x = elevatorDoors.midX + 0.355;
     }
-    player.teleport(0.0, -6.7, 0.0, -0.04);
+    if (!keepView) {
+      player.teleport(0.0, -6.2, 0.0, -0.04);
+    }
     updateHud();
   }
 
@@ -438,6 +442,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
     const correct = choseForward ? !anomalyAppliesToSide : anomalyAppliesToSide;
     const fadeDelay = choseForward ? 360 : 580; // Brief extra moment when entering elevator so doors begin closing
+    if (!choseForward) {
+      nightAmbience.playElevatorMove();
+    }
     if (ui.fadeEl) {
       setTimeout(() => {
         ui.fadeEl.classList.toggle('fail', !correct);
@@ -461,6 +468,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             choseForward ? `進入第 ${state.inning} 局（無異變）` : `成功發現異變折返！進入第 ${state.inning} 局`
           );
           setupRound(false);
+          if (!choseForward) playElevatorDing();
         }
       } else {
         state.mistakes += 1;
@@ -470,6 +478,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           true
         );
         setupRound(false);
+        if (!choseForward) playElevatorDing();
       }
 
       setTimeout(() => {
@@ -484,6 +493,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     barrierGroup.visible = false;
     state.phase = 'intro_walk';
     state.introStep = 0;
+    player.setFrozen(false);
     state.inning = 1;
     state.finished = false;
     state.mistakes = 0;
@@ -528,8 +538,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     state.mistakes = 0;
     state.startTime = performance.now();
     updateHud();
+    player.teleport(0.0, -6.05, 0.0, 0.74);
     playElevatorDing();
-    setSubtitle('叮—— 你抬頭望向電梯上方的跑馬燈……上面寫著：「第 1 局」。');
+    nightAmbience.start();
+    setSubtitle('');
   }
 
   // Start with the opening narrative sequence
@@ -541,6 +553,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
       if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
       if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
+      player.setFrozen(false);
       state.phase = 'playing';
       setSubtitle('');
       setupRound(true);
@@ -553,14 +566,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
       if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
       if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');
+      player.setFrozen(false);
       state.phase = 'playing';
       setSubtitle('');
       setupRound(true);
-    },
-    toggleDebug() {
-      state.debug = !state.debug;
-      updateHud();
-      return state.debug;
     },
     restart() {
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
@@ -568,17 +577,39 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     },
     update(dt, nowSec) {
       const pos = player.getPosition();
+      nightAmbience.updateSpatial(pos, player.getYaw());
 
-      // Smoothly animate elevator doors (open when near/inside at start, close during turn-back transition or panel)
+      // Smoothly animate elevator doors using distance to the doorway plane (with hysteresis)
       if (elevatorDoors) {
-        const distElev = Math.hypot(pos.x, pos.z - -7.4);
-        const wantOpen =
-          state.transitioning || state.phase === 'intro_panel' || state.phase === 'intro_ding'
-            ? 0
-            : distElev < 4.6
-              ? 1
-              : 0;
-        const speed = state.transitioning || state.phase === 'intro_panel' ? 3.2 : 2.2;
+        const doorDist =
+          pos.z > -7.4
+            ? Math.abs(pos.x)
+            : Math.hypot(pos.x, pos.z - -7.4);
+        let wantOpen;
+        if (
+          state.transitioning ||
+          state.phase === 'intro_closing' ||
+          state.phase === 'intro_panel' ||
+          state.phase === 'intro_ding'
+        ) {
+          wantOpen = 0;
+        } else if (prevDoorWantOpen === 1) {
+          wantOpen = doorDist < 2.25 ? 1 : 0;
+        } else {
+          wantOpen = doorDist < 1.95 ? 1 : 0;
+        }
+        if (
+          prevDoorWantOpen !== null &&
+          wantOpen !== prevDoorWantOpen &&
+          (state.phase === 'playing' || state.phase === 'intro_walk')
+        ) {
+          nightAmbience.playElevatorDoor(wantOpen === 1);
+        }
+        prevDoorWantOpen = wantOpen;
+        const speed =
+          state.transitioning || state.phase === 'intro_closing' || state.phase === 'intro_panel'
+            ? 3.2
+            : 2.2;
         elevatorDoors.openAmount += (wantOpen - elevatorDoors.openAmount) * Math.min(1, dt * speed);
         const slide = 0.355 + elevatorDoors.openAmount * 0.67;
         elevatorDoors.left.position.x = elevatorDoors.midX - slide;
@@ -616,9 +647,20 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           state.introStep = 1;
           setSubtitle('走到本壘後方才發現大入口鐵門也拉下來了……看來只好搭電梯下去了。');
         }
-        if (Math.abs(pos.x) < 1.4 && pos.z > -8.1) {
-          state.phase = 'intro_panel';
+        if (Math.abs(pos.x) < 0.72 && pos.z > -6.35) {
+          player.setFrozen(true);
+          state.phase = 'intro_closing';
+          state.closingTimer = 0.78;
           setSubtitle('');
+          nightAmbience.playElevatorDoor(false);
+        }
+        return;
+      }
+
+      if (state.phase === 'intro_closing') {
+        state.closingTimer -= dt;
+        if (state.closingTimer <= 0) {
+          state.phase = 'intro_panel';
           if (document.pointerLockElement) document.exitPointerLock();
           if (ui.elevatorPanel) ui.elevatorPanel.classList.remove('hidden');
         }
@@ -629,20 +671,30 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         return;
       }
 
-      // Intro Phase 3: "Ding!" + look up toward the LED marquee showing 第 1 局
+      // Intro Phase 3: "Ding!" — keep player's own first-person camera view without forcing/snapping angles
       if (state.phase === 'intro_ding') {
         state.dingTimer -= dt;
-        player.teleport(0.0, -6.7, 0.0, 0.42);
         if (state.dingTimer <= 0) {
+          player.setFrozen(false);
           state.phase = 'playing';
           setSubtitle('');
-          setupRound(true);
+          setupRound(true, true);
           showToast('第 1 局開始：無異變請走往兩側外野，有異變請回到電梯');
         }
         return;
       }
 
       if (state.transitioning || state.finished) return;
+
+      // Trigger halfway blackout once the player walks ~26m down either wing
+      if (blackoutPending && Math.hypot(pos.x, pos.z - -12.0) > 26) {
+        blackoutPending = false;
+        nightAmbience.playFloodlightOff();
+        materials.lightStripMat.color.setHex(0x090b10);
+        for (const [light] of savedLights.entries()) {
+          light.intensity = light.isAmbientLight || light.isHemisphereLight ? 0.03 : 0;
+        }
+      }
 
       // Animate floating anomalies
       for (const child of anomalyGroup.children) {

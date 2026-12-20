@@ -6,6 +6,7 @@ import {
   createWhiteLineTextures,
   createGreenLineTextures,
   createConcreteTexture,
+  createOilPaintedPillarTexture,
   createTactileTexture,
 } from './art/textures.js';
 import { createProceduralProbe } from './art/probe.js';
@@ -137,6 +138,11 @@ async function init() {
       map: concreteTex,
       roughness: 0.88,
     }),
+    pillarPaintMat: new THREE.MeshStandardMaterial({
+      map: createOilPaintedPillarTexture('#dbd8cf'),
+      roughness: 0.34,
+      metalness: 0.06,
+    }),
     wallMat: new THREE.MeshStandardMaterial({
       map: wallTex,
       roughness: 0.82,
@@ -199,7 +205,6 @@ async function init() {
       skipIntroBtn: document.getElementById('skipIntroBtn'),
       elevatorPanel: document.getElementById('elevatorPanel'),
       openingOverlay: document.getElementById('openingOverlay'),
-      debugBanner: document.getElementById('debugBanner'),
     },
   });
 
@@ -225,11 +230,6 @@ async function init() {
     gameLoop.chooseIntroMode('both');
   });
   document.getElementById('skipIntroBtn')?.addEventListener('click', () => gameLoop.skipIntro());
-  const debugBtn = document.getElementById('debugBtn');
-  debugBtn?.addEventListener('click', () => {
-    const active = gameLoop.toggleDebug();
-    debugBtn.classList.toggle('active', active);
-  });
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'both' : 'single');

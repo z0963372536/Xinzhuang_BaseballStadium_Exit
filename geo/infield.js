@@ -216,24 +216,13 @@ export function buildInfield(scene, materials) {
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.4, metalness: 0.5 });
   const tvScreenMat = new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.35, metalness: 0.25 });
 
-  // 3F Ribbon LED Fascia texture (Xinzhuang Stadium Guardians blue LED light show strip, Photo ef60faf2)
-  const ledCanvas = document.createElement('canvas');
-  ledCanvas.width = 512;
-  ledCanvas.height = 64;
-  const ledCtx = ledCanvas.getContext('2d');
-  const ledGrad = ledCtx.createLinearGradient(0, 0, 512, 0);
-  ledGrad.addColorStop(0, '#0b3ea8');
-  ledGrad.addColorStop(0.5, '#1d7bff');
-  ledGrad.addColorStop(1, '#0b3ea8');
-  ledCtx.fillStyle = ledGrad;
-  ledCtx.fillRect(0, 0, 512, 64);
-  ledCtx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-  for (let x = 8; x < 512; x += 24) {
-    ledCtx.fillRect(x, 48, 6, 6);
-  }
-  const ledTex = new THREE.CanvasTexture(ledCanvas);
-  ledTex.colorSpace = THREE.SRGBColorSpace;
-  const ledRibbonMat = new THREE.MeshBasicMaterial({ map: ledTex, side: THREE.DoubleSide });
+  // 3F Ribbon LED Fascia (powered off for after-hours closed stadium)
+  const ledRibbonMat = new THREE.MeshStandardMaterial({
+    color: 0x0c111a,
+    roughness: 0.55,
+    metalness: 0.35,
+    side: THREE.DoubleSide,
+  });
 
   const seatGeo = createMoldedSeatGeometry();
   const blueSeatMat = new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.45 });
