@@ -53,7 +53,13 @@ export function buildSurroundings(scene) {
   const crownGeo = new THREE.DodecahedronGeometry(2.5, 1);
 
   const treeCoords = [
-    // Along 1B lakeside shore outside B7-B11 railings (strictly on dry land outside lake x=88..136)
+    // Near shore of Scenic Lake right outside B6-B11 railings & skybridge (Photo a8416a02)
+    [76, -34, 1.05],
+    [78, -46, 1.2],
+    [79, -58, 1.15],
+    [80, -70, 1.25],
+    [82, -82, 1.1],
+    [85, -94, 1.2],
     [82, -40, 1.1],
     [81, -56, 1.25],
     [82, -72, 1.05],
@@ -61,7 +67,10 @@ export function buildSurroundings(scene) {
     [94, -106, 1.15],
     [108, -112, 1.1],
     [122, -128, 1.25],
-    [142, -124, 1.15],
+    [140, -112, 1.15],
+    [144, -88, 1.2],
+    [144, -64, 1.25],
+    [142, -40, 1.1],
     [152, -104, 1.2],
     [154, -76, 1.25],
     [146, -44, 1.1],
@@ -158,12 +167,14 @@ export function buildSurroundings(scene) {
     () => {}
   );
 
-  // 3b. Weeping willows (Pasha) along the dry Scenic Lake shoreline (Photo 1433c393)
+  // 3b. Weeping willows (Pasha) along the dry Scenic Lake shoreline (Photo 1433c393 & a8416a02)
   const willowCoords = [
     [84, -28, 1.0],
     [83, -64, 1.1],
+    [86, -86, 1.05],
     [118, -100, 1.05],
     [140, -44, 0.95],
+    [138, -74, 1.0],
   ];
   gltfLoader.load(
     '/assets/weeping_willow_ccby_Pasha.glb',
@@ -426,9 +437,9 @@ export function buildSurroundings(scene) {
   }
 
   // 5d. 1F Ground-level concrete substructure under 2F concourse & outer shop buildings
-  //     Prevents the 2F concourse/booths (at y=0) from appearing to float above groundY (-6.34)
+  //     Stops at y = -0.04 (below 2F mosaic floor y=0) so it never pokes through the concourse tiles
   const baseWallMat = new THREE.MeshStandardMaterial({ color: 0x2c323b, roughness: 0.92 });
-  const baseH = -groundY + 0.1;
+  const baseH = -groundY - 0.04;
   for (let i = 0; i < PILLAR_PAIRS.length - 1; i++) {
     const p0 = PILLAR_PAIRS[i];
     const p1 = PILLAR_PAIRS[i + 1];
