@@ -688,14 +688,28 @@ export function buildInfield(scene, materials) {
       addRoofBar(vMidIn, vCenter, 0.12, 0.14);
       addRoofBar(vCenter, vMidOut, 0.12, 0.14);
 
-      // "H" cantilever steel frame rotated 90 deg (front edge beam + inner line + center rib)
+      // "H" cantilever steel frame rotated 90 deg with arched front rib hugging the canopy curve (Photo b2992a54)
       const cantLen = 8.0;
-      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, 10.45, a.z + nz * cantLen);
-      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, 10.45, b.z + nz * cantLen);
-      const vMidFront = new THREE.Vector3().addVectors(vFront0, vFront1).multiplyScalar(0.5).setY(yPeak);
-      addRoofBar(vIn0, vIn1, 0.18, 0.26);
-      addRoofBar(vFront0, vFront1, 0.18, 0.26);
-      addRoofBar(vMidIn, vMidFront, 0.2, 0.28);
+      const yFrontBase = 10.28;
+      const vFront0 = new THREE.Vector3(a.x + nx * cantLen, yFrontBase, a.z + nz * cantLen);
+      const vFront1 = new THREE.Vector3(b.x + nx * cantLen, yFrontBase, b.z + nz * cantLen);
+      const vMidFront = new THREE.Vector3().addVectors(vFront0, vFront1).multiplyScalar(0.5);
+      vMidFront.y = yFrontBase + archR * 0.96;
+
+      addRoofBar(vIn0, vIn1, 0.18, 0.24);
+      addRoofBar(vMidIn, vMidFront, 0.2, 0.26);
+
+      // Curved front arch rib following the exact semicircular canopy edge
+      const archSegs = 10;
+      for (let s = 0; s < archSegs; s++) {
+        const tA = s / archSegs;
+        const tB = (s + 1) / archSegs;
+        const pA = new THREE.Vector3().lerpVectors(vFront0, vFront1, tA);
+        const pB = new THREE.Vector3().lerpVectors(vFront0, vFront1, tB);
+        pA.y = yFrontBase + Math.sin(tA * Math.PI) * archR * 0.96;
+        pB.y = yFrontBase + Math.sin(tB * Math.PI) * archR * 0.96;
+        addRoofBar(pA, pB, 0.18, 0.24);
+      }
     }
 
     // Continue BOTH inner & outer 0.75m x 0.75m concrete pillars straight upward + top steel cross-beam (Photo 3889647f)
