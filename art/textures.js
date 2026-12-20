@@ -603,11 +603,12 @@ export function createBaseballFieldTexture() {
 
   // Official "G" logo is rendered as a transparent decal in geo/infield.js
 
-  // "momo" & "台灣大哥大" placed INSIDE the foul lines on the green grass (between dirt diamond & foul line)
+  // "momo" & "台灣大哥大" placed along the foul-line grass clear of the coach's boxes
   ctx.save();
-  ctx.translate(hx + 108, hy - 72);
+  ctx.translate(hx + 72, hy - 38);
   ctx.rotate(-Math.PI / 4);
   ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
   ctx.fillText('momo', 0, 0);
   ctx.restore();
