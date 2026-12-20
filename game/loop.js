@@ -173,13 +173,17 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const anomalyPointLight = new THREE.PointLight(0xffffff, 0, 55);
   scene.add(anomalyPointLight);
 
-  // Preload CC-BY animated baseball player (JohnyxTR) for the dancing coach's-box anomaly
+  // Preload CC-BY pitcher model (CHRIST-STUDY) shaded as a mysterious dark shadow figure in the coach's box
   let coachDancerGroup = null;
-  let coachMixer = null;
   let coachDancerPending = false;
   let coachTargetX = 31.17;
+  const shadowFigureMat = new THREE.MeshStandardMaterial({
+    color: 0x050608,
+    roughness: 0.92,
+    metalness: 0.05,
+  });
   new GLTFLoader().load(
-    '/assets/animated_baseball_player_ccby_JohnyxTR.glb',
+    '/assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
@@ -187,12 +191,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       root.traverse((obj) => {
         if (obj.isMesh) {
           obj.frustumCulled = false;
-          const matName = Array.isArray(obj.material) ? '' : (obj.material?.name || '');
-          if (/Accesorios/i.test(obj.name) || /Accesorios/i.test(matName) || obj.name === 'Object_9') {
-            obj.visible = false;
-          } else {
-            box.expandByObject(obj);
-          }
+          obj.material = shadowFigureMat;
+          box.expandByObject(obj);
         }
       });
       if (box.isEmpty()) box.setFromObject(root);
@@ -209,12 +209,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       wrapper.visible = false;
       scene.add(wrapper);
       coachDancerGroup = wrapper;
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        coachMixer = new THREE.AnimationMixer(root);
-        const action = coachMixer.clipAction(gltf.animations[0]);
-        action.play();
-      }
     },
     undefined,
     () => {}
@@ -700,21 +694,21 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         elevBeacon.intensity = 9;
       }
 
-      // Reveal the dancing baseball player in the 1B/3B coach's box after passing the pillar (~18m)
+      // Reveal the dark shadow pitcher standing in the 1B/3B coach's box, pointing/facing toward the player
       if (coachDancerPending && Math.hypot(pos.x, pos.z - -12.0) > 18) {
         coachDancerPending = false;
         if (coachDancerGroup) {
           coachDancerGroup.position.set(coachTargetX, -6.4, -84.97);
           coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
           coachDancerGroup.visible = true;
-          anomalyPointLight.color.setHex(0xfde68a);
-          anomalyPointLight.intensity = 28;
+          anomalyPointLight.color.setHex(0xdbeafe);
+          anomalyPointLight.intensity = 26;
           anomalyPointLight.distance = 22;
           anomalyPointLight.position.set(coachTargetX, -2.5, -84.97);
         }
       }
-      if (coachMixer && coachDancerGroup && coachDancerGroup.visible) {
-        coachMixer.update(dt);
+      if (coachDancerGroup && coachDancerGroup.visible) {
+        coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
       }
 
       // Track which wing the player is exploring
