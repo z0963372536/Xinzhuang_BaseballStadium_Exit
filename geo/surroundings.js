@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * Builds the nighttime Xinzhuang Sports Park surroundings strictly OUTSIDE the stadium:
@@ -41,7 +42,8 @@ export function buildSurroundings(scene) {
   lake.position.y = groundY + 0.08;
   group.add(lake);
 
-  // 3. Lakeside & park tree silhouettes (all guaranteed outside stadium radius >= 98m from (0, -95))
+  // 3. Lakeside & park trees (instant low-poly placeholders swapped out once CC-BY .glb trees load)
+  const placeholderGroup = new THREE.Group();
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 0.95 });
   const crownMat = new THREE.MeshStandardMaterial({ color: 0x102217, roughness: 0.9 });
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.8, 6);
@@ -89,7 +91,91 @@ export function buildSurroundings(scene) {
     dummy.updateMatrix();
     crowns.setMatrixAt(idx, dummy.matrix);
   });
-  group.add(trunks, crowns);
+  placeholderGroup.add(trunks, crowns);
+  group.add(placeholderGroup);
+
+  // Load real CC-BY .glb tree models (broadleaf, weeping willow by lake, palm trees by Sports Center)
+  const gltfLoader = new GLTFLoader();
+  const normalizeModelToHeight = (root, targetHeight) => {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const scale = size.y > 0.001 ? targetHeight / size.y : 1;
+    const wrapper = new THREE.Group();
+    root.scale.multiplyScalar(scale);
+    root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    wrapper.add(root);
+    return wrapper;
+  };
+
+  // 3a. Broadleaf trees (Sereib) around park & lake
+  gltfLoader.load(
+    '/assets/' + encodeURIComponent('broadleaf tree_ccby_Sereib.glb'),
+    (gltf) => {
+      const proto = normalizeModelToHeight(gltf.scene, 6.8);
+      placeholderGroup.visible = false;
+      treeCoords.forEach(([tx, tz, sc], idx) => {
+        const tree = proto.clone();
+        tree.position.set(tx, groundY, tz);
+        tree.scale.setScalar(sc * 0.95);
+        tree.rotation.y = idx * 1.1;
+        group.add(tree);
+      });
+    },
+    undefined,
+    () => {}
+  );
+
+  // 3b. Weeping willows (Pasha) along the Scenic Lake shore (Photo 1433c393)
+  const willowCoords = [
+    [91, -28, 1.0],
+    [93, -64, 1.1],
+    [122, -88, 1.05],
+    [134, -44, 0.95],
+  ];
+  gltfLoader.load(
+    '/assets/weeping_willow_ccby_Pasha.glb',
+    (gltf) => {
+      const proto = normalizeModelToHeight(gltf.scene, 6.4);
+      willowCoords.forEach(([wx, wz, sc], idx) => {
+        const tree = proto.clone();
+        tree.position.set(wx, groundY, wz);
+        tree.scale.setScalar(sc);
+        tree.rotation.y = idx * 1.7;
+        group.add(tree);
+      });
+    },
+    undefined,
+    () => {}
+  );
+
+  // 3c. Palm trees (UPWARD) lined up in front of Xinzhuang Civil Sports Center (Photo 3d7c6bbc)
+  const palmCoords = [
+    [22, 16, 1.0],
+    [32, 13, 1.05],
+    [42, 10, 0.95],
+    [52, 7, 1.05],
+    [62, 4, 1.0],
+    [72, 1, 0.95],
+  ];
+  gltfLoader.load(
+    '/assets/plant_series__palm_tree_ccby_UPWARD.glb',
+    (gltf) => {
+      const proto = normalizeModelToHeight(gltf.scene, 9.2);
+      palmCoords.forEach(([px, pz, sc], idx) => {
+        const tree = proto.clone();
+        tree.position.set(px, groundY, pz);
+        tree.scale.setScalar(sc);
+        tree.rotation.y = idx * 1.3;
+        group.add(tree);
+      });
+    },
+    undefined,
+    () => {}
+  );
 
   // 4. Warm-amber lakeside park post lamps (outside 1B railing along the shore)
   const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x263230, roughness: 0.6 });
