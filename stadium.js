@@ -45,14 +45,28 @@ async function init() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x020308); // Deep new-moon night sky fallback
-  scene.backgroundIntensity = 0.78;
+  scene.background = new THREE.Color(0x020308); // Deep new-moon night sky
+  scene.fog = new THREE.FogExp2(0x020308, 0.0085);
+
+  // Tile the moonless starry sky onto a large sky dome with MirroredRepeatWrapping
+  // so stars stay crisp and small instead of stretching 1 texture across 360 degrees
   new THREE.TextureLoader().load('/assets/night-sky-new-moon.jpg', (skyTex) => {
     skyTex.colorSpace = THREE.SRGBColorSpace;
-    skyTex.mapping = THREE.EquirectangularReflectionMapping;
-    scene.background = skyTex;
+    skyTex.wrapS = THREE.MirroredRepeatWrapping;
+    skyTex.wrapT = THREE.MirroredRepeatWrapping;
+    skyTex.repeat.set(4, 2);
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(340, 48, 24),
+      new THREE.MeshBasicMaterial({
+        map: skyTex,
+        color: 0xc8d2e6,
+        side: THREE.BackSide,
+        fog: false,
+        depthWrite: false,
+      })
+    );
+    scene.add(skyDome);
   });
-  scene.fog = new THREE.FogExp2(0x020308, 0.0085);
 
   // Environment reflection probe
   scene.environment = createProceduralProbe(renderer);
