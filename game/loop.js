@@ -200,7 +200,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       const center = new THREE.Vector3();
       box.getSize(size);
       box.getCenter(center);
-      const scale = size.y > 0.001 ? 2.05 / size.y : 1;
+      const scale = size.y > 0.001 ? 3.2 / size.y : 1;
 
       const wrapper = new THREE.Group();
       root.scale.multiplyScalar(scale);
