@@ -663,7 +663,7 @@ export function buildInfield(scene, materials) {
 
       const spanVec = new THREE.Vector3(p0.outer.x - a.x, 0, p0.outer.z - a.z);
       const spanLen = spanVec.length();
-      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, spanLen), steelBeamMat);
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, spanLen), materials.steelMat);
       topBeam.position.set((a.x + p0.outer.x) * 0.5, 10.1, (a.z + p0.outer.z) * 0.5);
       topBeam.rotation.y = pAngle;
       group.add(topBeam);
