@@ -740,8 +740,9 @@ export function buildInfield(scene, materials) {
     // Continue BOTH inner & outer 0.75m x 0.75m concrete pillars straight upward + top steel cross-beam (Photo 3889647f)
     if (i >= 1 && i <= 28) {
       const pAngle = Math.atan2(p0.outer.x - p0.inner.x, p0.outer.z - p0.inner.z);
+      const colMat = materials && materials.pillarPaintMat ? materials.pillarPaintMat : riserMat;
       for (const colPt of [a, p0.outer]) {
-        const roofCol = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.9, 0.75), riserMat);
+        const roofCol = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.9, 0.75), colMat);
         roofCol.position.set(colPt.x, 7.45, colPt.z);
         roofCol.rotation.y = pAngle;
         group.add(roofCol);

@@ -17,8 +17,9 @@ export function buildConcourse(scene, materials) {
     color: materials.ceilingPaintTex ? 0xffffff : 0xcdcbc2,
     roughness: 0.42,
     metalness: 0.05,
-    emissive: new THREE.Color(0xcdcbc2),
-    emissiveIntensity: 0.0,
+    emissiveMap: materials.ceilingPaintTex || null,
+    emissive: new THREE.Color(0xd8d6ce),
+    emissiveIntensity: 0.14,
     side: THREE.DoubleSide,
   });
 
@@ -160,7 +161,7 @@ export function buildConcourse(scene, materials) {
 
     const beam = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 0.44, span),
-      materials.concreteMat
+      materials.pillarPaintMat || materials.concreteMat
     );
     beam.position.set(mid.x, ceilingHeight - 0.22, mid.z);
     beam.rotation.y = angle;
