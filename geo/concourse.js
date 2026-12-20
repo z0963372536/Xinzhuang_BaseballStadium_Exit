@@ -394,9 +394,9 @@ function makePlanarFloorQuad(a, b, c, d, y, mat, uvScale) {
   const [ud, vd] = proj(d);
 
   const uvs = new Float32Array([ua, va, ub, vb, uc, vc, ud, vd]);
-  // Ensure triangle winding always faces +Y (upward) on both Left and Right wings
-  const crossY = (b.z - a.z) * (d.x - a.x) - (b.x - a.x) * (d.z - a.z);
-  const indices = crossY >= 0 ? [0, 3, 1, 1, 3, 2] : [0, 1, 3, 1, 2, 3];
+  // Triangle (0,3,1) = (a, d, b) has Y-normal = (d.z-a.z)*(b.x-a.x) - (d.x-a.x)*(b.z-a.z)
+  const normalY = (d.z - a.z) * (b.x - a.x) - (d.x - a.x) * (b.z - a.z);
+  const indices = normalY >= 0 ? [0, 3, 1, 1, 3, 2] : [0, 1, 3, 1, 2, 3];
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
