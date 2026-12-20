@@ -607,6 +607,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           pos.z > -7.4
             ? Math.abs(pos.x)
             : Math.hypot(pos.x, pos.z - -7.4);
+        const blackoutOpen =
+          state.hasAnomaly && state.anomalyId === 'blackout_elevator' && !blackoutPending;
         let wantOpen;
         if (
           state.transitioning ||
@@ -615,6 +617,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           state.phase === 'intro_ding'
         ) {
           wantOpen = 0;
+        } else if (blackoutOpen) {
+          wantOpen = 1;
         } else if (prevDoorWantOpen === 1) {
           wantOpen = doorDist < 2.25 ? 1 : 0;
         } else {
@@ -720,6 +724,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         for (const [mat] of savedEmissives.entries()) {
           mat.emissiveIntensity = 0;
         }
+        // Brighten the open elevator cab so it shines down the dark concourse
+        const elevBeacon = new THREE.PointLight(0xe0f2fe, 9, 18, 1.5);
+        elevBeacon.position.set(0, 2.6, -6.6);
+        anomalyGroup.add(elevBeacon);
       }
 
       // Animate floating anomalies
