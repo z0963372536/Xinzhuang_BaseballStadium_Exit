@@ -187,7 +187,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       root.traverse((obj) => {
         if (obj.isMesh) {
           obj.frustumCulled = false;
-          if (/Accesorios/i.test(obj.name)) {
+          const matName = Array.isArray(obj.material) ? '' : (obj.material?.name || '');
+          if (/Accesorios/i.test(obj.name) || /Accesorios/i.test(matName) || obj.name === 'Object_9') {
             obj.visible = false;
           } else {
             box.expandByObject(obj);
