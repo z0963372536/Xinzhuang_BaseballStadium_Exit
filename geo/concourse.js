@@ -139,6 +139,23 @@ export function buildConcourse(scene, materials) {
       group.add(makeQuadMesh(p0.inner, p1.inner, cExt1, cExt0, ceilingHeight, ceilMat, true));
     }
 
+    // 2b. Longitudinal beams connecting inner-to-inner and outer-to-outer pillars across every bay
+    const beamMat = materials.pillarPaintMat || materials.concreteMat;
+    for (const [aPt, bPt] of [
+      [p0.inner, p1.inner],
+      [p0.outer, p1.outer],
+    ]) {
+      const bdx = bPt.x - aPt.x;
+      const bdz = bPt.z - aPt.z;
+      const bLen = Math.hypot(bdx, bdz);
+      if (bLen > 0.2) {
+        const lBeam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.40, bLen), beamMat);
+        lBeam.position.set((aPt.x + bPt.x) * 0.5, ceilingHeight - 0.22, (aPt.z + bPt.z) * 0.5);
+        lBeam.rotation.y = Math.atan2(bdx, bdz);
+        group.add(lBeam);
+      }
+    }
+
     // 3. Fluorescent light strips are mounted along both sides of the concrete cross-beams below (Step 4)
   }
 

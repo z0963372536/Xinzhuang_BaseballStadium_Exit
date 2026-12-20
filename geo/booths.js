@@ -764,17 +764,6 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
     lobbySlab.rotation.y = bAngle;
     entGroup.add(lobbySlab);
 
-    // Longitudinal concrete beam along the outer pillar line (dFrac = 0.0)
-    const lx = (pa.outer.x + pb.outer.x) * 0.5;
-    const lz = (pa.outer.z + pb.outer.z) * 0.5;
-    const longBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.36, span + 0.4),
-      materials.concreteMat
-    );
-    longBeam.position.set(lx, 4.24, lz);
-    longBeam.rotation.y = bAngle;
-    entGroup.add(longBeam);
-
     // Pillar-extension beams running outward to the entrance line (only along pillar lines, no extra middle beams)
     if (isCenter) {
       for (const subT of [-0.5, 0.5]) {
