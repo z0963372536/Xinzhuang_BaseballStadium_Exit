@@ -464,6 +464,38 @@ export function buildSurroundings(scene) {
     group.add(wall);
   }
 
+  // Solid 1F block under the 8.5m outward-extending mosaic walkways alongside 11-12 buildings (bays 2 & 26)
+  for (const [idx12, idx13] of [
+    [3, 2],
+    [26, 27],
+  ]) {
+    const p12 = PILLAR_PAIRS[idx12];
+    const p13 = PILLAR_PAIRS[idx13];
+    const wStart = {
+      x: p13.outer.x + (p12.outer.x - p13.outer.x) * 0.48,
+      z: p13.outer.z + (p12.outer.z - p13.outer.z) * 0.48,
+    };
+    const wLen = Math.hypot(p12.outer.x - wStart.x, p12.outer.z - wStart.z);
+    const wDepth = 8.45;
+    const midInX = (wStart.x + p12.outer.x) * 0.5;
+    const midInZ = (wStart.z + p12.outer.z) * 0.5;
+    const nx = p12.outNormal.x;
+    const nz = p12.outNormal.z;
+
+    const walkBlock = new THREE.Mesh(new THREE.BoxGeometry(wLen, baseH, wDepth), baseWallMat);
+    walkBlock.position.set(
+      midInX + nx * (wDepth * 0.5),
+      groundY + baseH * 0.5,
+      midInZ + nz * (wDepth * 0.5)
+    );
+    walkBlock.lookAt(
+      midInX + nx * (wDepth + 2),
+      groundY + baseH * 0.5,
+      midInZ + nz * (wDepth + 2)
+    );
+    group.add(walkBlock);
+  }
+
   // 5e. Dense Hexing St. (和興街) 4-5F shophouses + taller 12F landmark apartment on 3B side (Photo 96899aad)
   const hexingWallMat = new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.9 });
   const hexingWinMat = new THREE.MeshStandardMaterial({
