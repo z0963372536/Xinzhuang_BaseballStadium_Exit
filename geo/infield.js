@@ -468,6 +468,10 @@ export function buildInfield(scene, materials) {
     group.add(gusset);
   }
 
+  const netGroup = new THREE.Group();
+  group.add(netGroup);
+  group.userData.netGroup = netGroup;
+
   // 3. Seamless Continuous Cheering Stage, Red Warning Track & Backstop Safety Netting
   const stageWallDist = 0.9 + (tiers - 1) * tierDepth + tierDepth * 0.5;
   const stageDepth = 2.4;
@@ -562,7 +566,7 @@ export function buildInfield(scene, materials) {
     // Protective backstop safety netting rising from cheering stage (bays 7..21)
     if (i >= 7 && i <= 21) {
       const netTopY = 5.4;
-      group.add(
+      netGroup.add(
         make3DQuad(
           { x: s0.x, y: stageTopY + 0.72, z: s0.z },
           { x: s1.x, y: stageTopY + 0.72, z: s1.z },
@@ -575,13 +579,13 @@ export function buildInfield(scene, materials) {
       const cable = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, cLen), stageRailMat);
       cable.position.set((s0.x + s1.x) * 0.5, netTopY, (s0.z + s1.z) * 0.5);
       cable.lookAt(s1.x, netTopY, s1.z);
-      group.add(cable);
+      netGroup.add(cable);
 
       // Vertical tension cable at each panel boundary
       const vCableH = netTopY - (stageTopY + 0.72);
       const vCable = new THREE.Mesh(new THREE.BoxGeometry(0.03, vCableH, 0.03), stageRailMat);
       vCable.position.set(s0.x, stageTopY + 0.72 + vCableH * 0.5, s0.z);
-      group.add(vCable);
+      netGroup.add(vCable);
     }
   }
 

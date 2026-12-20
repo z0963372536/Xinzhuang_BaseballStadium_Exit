@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { PILLAR_PAIRS } from '../geo/layout.js';
+import { PILLAR_PAIRS, setTrashCanColliders } from '../geo/layout.js';
 import { createNightAmbience } from './nightAudio.js';
 
 /**
@@ -101,6 +101,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const origLightColor = materials.lightStripMat.color.clone();
   const bluePowerTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
   bluePowerTex.colorSpace = THREE.SRGBColorSpace;
+  const faFubonTex = new THREE.TextureLoader().load('/assets/fa_ccby_fubon.jpg');
+  faFubonTex.colorSpace = THREE.SRGBColorSpace;
 
   function buildWingBarrier() {
     const g = new THREE.Group();
@@ -214,9 +216,103 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     () => {}
   );
 
+  // Preload CC-BY baseball model (hammaadakhtar) for the net-gone flying baseballs anomaly
+  const flyingBallsGroup = new THREE.Group();
+  flyingBallsGroup.visible = false;
+  scene.add(flyingBallsGroup);
+  const flyingBalls = [];
+  let flyingBallsActive = false;
+  new GLTFLoader().load(
+    '/assets/baseball_ccby_hammaadakhtar.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      const scale = 0.30 / maxDim; // ~30cm baseball: clearly visible without looking oversized
+
+      const proto = new THREE.Group();
+      root.scale.multiplyScalar(scale);
+      root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+      proto.add(root);
+
+      const origins = [
+        { x: -4.5, y: -4.4, z: -76 },
+        { x: 4.5, y: -4.0, z: -78 },
+        { x: -1.5, y: -4.6, z: -74 },
+        { x: 2.5, y: -3.8, z: -80 },
+      ];
+      for (let i = 0; i < origins.length; i++) {
+        const ball = proto.clone();
+        flyingBallsGroup.add(ball);
+        flyingBalls.push({
+          mesh: ball,
+          origin: origins[i],
+          phase: i * 0.25,
+          targetX: 0,
+          targetZ: -14,
+          lastCycle: -1,
+        });
+      }
+    },
+    undefined,
+    () => {}
+  );
+
+  function activateScoreboardAnomaly() {
+    if (!groups.infield?.userData.sbScreenMat) return;
+    const m = groups.infield.userData.sbScreenMat;
+    const chosenTex = Math.random() < 0.5 ? bluePowerTex : faFubonTex;
+    m.map = chosenTex;
+    m.emissiveMap = chosenTex;
+    m.emissive.setHex(0xffffff);
+    m.emissiveIntensity = 1.45;
+    m.color.setHex(0xffffff);
+    m.needsUpdate = true;
+  }
+
+  function activateTrashCanAnomaly() {
+    const entries = groups.pillars?.userData.trashCanEntries;
+    if (!entries || entries.length === 0) return;
+    const newColliders = [];
+    for (const e of entries) {
+      e.mesh.position.set(e.outerX, 0, e.outerZ);
+      e.mesh.rotation.y = e.rotY + Math.PI;
+      newColliders.push({ x: e.outerX, z: e.outerZ });
+    }
+    setTrashCanColliders(newColliders);
+  }
+
+  function activateNetGoneAnomaly() {
+    if (groups.infield?.userData.netGroup) {
+      groups.infield.userData.netGroup.visible = false;
+    }
+    flyingBallsActive = true;
+    flyingBallsGroup.visible = true;
+  }
+
   function clearAnomalies() {
     blackoutPending = false;
     coachDancerPending = false;
+    flyingBallsActive = false;
+    flyingBallsGroup.visible = false;
+    if (groups.infield?.userData.netGroup) {
+      groups.infield.userData.netGroup.visible = true;
+    }
+    const entries = groups.pillars?.userData.trashCanEntries;
+    if (entries && entries.length > 0) {
+      const innerColliders = [];
+      for (const e of entries) {
+        e.mesh.position.set(e.innerX, 0, e.innerZ);
+        e.mesh.rotation.y = e.rotY;
+        innerColliders.push({ x: e.innerX, z: e.innerZ });
+      }
+      setTrashCanColliders(innerColliders);
+    }
     if (coachDancerGroup) coachDancerGroup.visible = false;
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
@@ -266,6 +362,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'blue_power_scoreboard',
       'blackout_elevator',
       'dancing_coach',
+      'trash_cans_outer',
+      'net_gone_baseballs',
     ];
     const pick = anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
@@ -289,16 +387,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'dancing_coach') {
       coachTargetX = isRight ? 31.17 : -31.17;
       coachDancerPending = true;
+    } else if (pick === 'trash_cans_outer') {
+      activateTrashCanAnomaly();
+    } else if (pick === 'net_gone_baseballs') {
+      activateNetGoneAnomaly();
     } else if (pick === 'blue_power_scoreboard') {
-      if (groups.infield?.userData.sbScreenMat) {
-        const m = groups.infield.userData.sbScreenMat;
-        m.map = bluePowerTex;
-        m.emissiveMap = bluePowerTex;
-        m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 0.85;
-        m.color.setHex(0xffffff);
-        m.needsUpdate = true;
-      }
+      activateScoreboardAnomaly();
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
@@ -370,7 +464,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (state.mode === 'single') {
         // In Mode A, spawn center anomaly immediately or wait until player picks Left/Right to spawn on that wing
         if (Math.random() < 0.35) {
-          const centerPool = ['red_lights', 'flipped_signs', 'blue_power_scoreboard'];
+          const centerPool = [
+            'red_lights',
+            'flipped_signs',
+            'blue_power_scoreboard',
+            'trash_cans_outer',
+            'net_gone_baseballs',
+          ];
           const pick = centerPool[Math.floor(Math.random() * centerPool.length)];
           state.anomalyId = pick;
           state.anomalyScope = 'center';
@@ -380,14 +480,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             groups.pillars.traverse((obj) => {
               if (obj.userData.isSectionSign) obj.rotation.z = Math.PI;
             });
-          } else if (pick === 'blue_power_scoreboard' && groups.infield?.userData.sbScreenMat) {
-            const m = groups.infield.userData.sbScreenMat;
-            m.map = bluePowerTex;
-            m.emissiveMap = bluePowerTex;
-            m.emissive.setHex(0xffffff);
-            m.emissiveIntensity = 0.85;
-            m.color.setHex(0xffffff);
-            m.needsUpdate = true;
+          } else if (pick === 'trash_cans_outer') {
+            activateTrashCanAnomaly();
+          } else if (pick === 'net_gone_baseballs') {
+            activateNetGoneAnomaly();
+          } else if (pick === 'blue_power_scoreboard') {
+            activateScoreboardAnomaly();
           }
         } else {
           state.pendingWingAnomaly = true;
@@ -709,6 +807,26 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       }
       if (coachDancerGroup && coachDancerGroup.visible) {
         coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
+      }
+
+      // Animate flying baseballs thrown from the field toward the player when protective net disappears
+      if (flyingBallsActive && flyingBalls.length > 0) {
+        for (const b of flyingBalls) {
+          const raw = nowSec * 0.48 + b.phase;
+          const cycle = Math.floor(raw);
+          const t = raw - cycle;
+          if (cycle !== b.lastCycle) {
+            b.lastCycle = cycle;
+            b.targetX = pos.x + (Math.random() - 0.5) * 2.4;
+            b.targetZ = pos.z + (Math.random() - 0.5) * 1.4;
+          }
+          const bx = THREE.MathUtils.lerp(b.origin.x, b.targetX, t);
+          const bz = THREE.MathUtils.lerp(b.origin.z, b.targetZ, t);
+          const by = THREE.MathUtils.lerp(b.origin.y, 1.55, t) + Math.sin(t * Math.PI) * 4.2;
+          b.mesh.position.set(bx, by, bz);
+          b.mesh.rotation.x += dt * 11;
+          b.mesh.rotation.z += dt * 8;
+        }
       }
 
       // Track which wing the player is exploring

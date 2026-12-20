@@ -195,7 +195,32 @@ export function clampToConcourse(x, z) {
     }
   }
 
+  // Solid collision for concourse trash cans
+  const trashRadius = 0.62;
+  for (const tc of TRASH_CAN_COLLIDERS) {
+    const dx = bestX - tc.x;
+    const dz = bestZ - tc.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < trashRadius) {
+      if (dist > 1e-4) {
+        bestX = tc.x + (dx / dist) * trashRadius;
+        bestZ = tc.z + (dz / dist) * trashRadius;
+      } else {
+        bestZ = tc.z - trashRadius;
+      }
+    }
+  }
+
   return { x: bestX, z: bestZ };
+}
+
+export const TRASH_CAN_COLLIDERS = [];
+
+export function setTrashCanColliders(list) {
+  TRASH_CAN_COLLIDERS.length = 0;
+  for (const item of list) {
+    TRASH_CAN_COLLIDERS.push({ x: item.x, z: item.z });
+  }
 }
 
 export function getZoneLabel(x, z) {

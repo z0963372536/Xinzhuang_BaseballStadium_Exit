@@ -11,6 +11,7 @@
 | `trash_can-ccby_YuryMisiyuk.glb` | 柱旁垃圾桶 | YuryMisiyuk（CC-BY） | `geo/pillars.js` |
 | `fire_extinguisher_ccby_azzajess.glb` | 洗手間牆旁滅火器 | azzajess（CC-BY） | `geo/stairs.js` |
 | `pitcher_baseball_ccby_CHRIST-STUDY.glb` | 指導教練區神秘黑影投手異變 | CHRIST-STUDY（CC-BY） | `game/loop.js` |
+| `baseball_ccby_hammaadakhtar.glb` | 防護網消失異變之飛來棒球 | hammaadakhtar（CC-BY） | `game/loop.js` |
 | `broadleaf tree_ccby_Sereib.glb` | 球場周邊闊葉樹 | Sereib（CC-BY） | `geo/surroundings.js` |
 | `weeping_willow_ccby_Pasha.glb` | 景觀湖畔垂柳 | Pasha（CC-BY） | `geo/surroundings.js` |
 | `plant_series__palm_tree_ccby_UPWARD.glb` | 球場周邊棕櫚樹 | UPWARD（CC-BY） | `geo/surroundings.js` |
@@ -37,7 +38,8 @@
 
 | 檔案名稱 | 用途 | 引用位置 |
 | --- | --- | --- |
-| `blue-power.jpg` | 遊戲結算 / 通關畫面背景圖 | `game/loop.js` |
+| `blue-power.jpg` | 服務台後方藍牆主視覺與外野大螢幕異變圖 | `geo/booths.js`、`game/loop.js` |
+| `fa_ccby_fubon.jpg` | 外野大螢幕異變隨機圖片（Fubon Angels，CC-BY） | `game/loop.js` |
 | `guardians-banner.jpg` | 本壘後方主題壁畫橫幅 | `geo/booths.js` |
 | `g-shield.jpg` | 商店牆面盾牌標誌貼圖 | `geo/booths.js` |
 | `g-store.png` | 商店招牌 / 標誌貼圖 | `geo/booths.js` |

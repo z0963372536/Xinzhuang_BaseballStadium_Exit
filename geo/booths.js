@@ -1029,20 +1029,15 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     extSide: -1,
   });
 
-  // 3 dark TV screens + round clock + fire hydrant box
-  const tvMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.3, metalness: 0.3 });
-  for (const tx of [-1.4, 0.0, 1.2]) {
-    const tv = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.06), tvMat);
-    tv.position.set(wallX + tx, 2.75, wallZ + 0.14);
-    infoGroup.add(tv);
-  }
-  const clock = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.22, 0.05, 20),
-    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 })
+  // Blue Power key visual on the blue wall behind Info Desk (black TV boxes removed)
+  const bpTex = new THREE.TextureLoader().load('/assets/blue-power.jpg');
+  bpTex.colorSpace = THREE.SRGBColorSpace;
+  const bpMural = new THREE.Mesh(
+    new THREE.PlaneGeometry(wallW - 0.5, 2.35),
+    new THREE.MeshStandardMaterial({ map: bpTex, roughness: 0.45 })
   );
-  clock.rotation.x = Math.PI / 2;
-  clock.position.set(wallX - 0.7, 2.75, wallZ + 0.14);
-  infoGroup.add(clock);
+  bpMural.position.set(wallX, 2.25, wallZ + 0.13);
+  infoGroup.add(bpMural);
 
   const hydrant = new THREE.Mesh(
     new THREE.BoxGeometry(0.65, 0.9, 0.12),

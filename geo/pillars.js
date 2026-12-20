@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
+import { PILLAR_PAIRS, STADIUM_LAYOUT, setTrashCanColliders } from './layout.js';
 import { createSectionSignTexture } from '../posters.js';
 
 /**
@@ -83,6 +83,8 @@ export function buildPillars(scene, materials) {
         trashCanPlacements.push({
           x: p.inner.x + (outDx / outLen) * 0.78,
           z: p.inner.z + (outDz / outLen) * 0.78,
+          outerX: p.outer.x - (outDx / outLen) * 0.78,
+          outerZ: p.outer.z - (outDz / outLen) * 0.78,
           rotY: pAngle,
         });
       }
@@ -97,7 +99,10 @@ export function buildPillars(scene, materials) {
   }
 
   // Load CC-BY trash can model (YuryMisiyuk) and place at qualifying section pillars
+  const trashCanEntries = [];
+  group.userData.trashCanEntries = trashCanEntries;
   if (trashCanPlacements.length > 0) {
+    setTrashCanColliders(trashCanPlacements);
     new GLTFLoader().load(
       '/assets/trash_can-ccby_YuryMisiyuk.glb',
       (gltf) => {
@@ -120,6 +125,14 @@ export function buildPillars(scene, materials) {
           bin.position.set(loc.x, 0, loc.z);
           bin.rotation.y = loc.rotY;
           group.add(bin);
+          trashCanEntries.push({
+            mesh: bin,
+            innerX: loc.x,
+            innerZ: loc.z,
+            outerX: loc.outerX,
+            outerZ: loc.outerZ,
+            rotY: loc.rotY,
+          });
         }
       },
       undefined,
