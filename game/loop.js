@@ -26,6 +26,19 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     transitioning: false,
     finished: false,
     dingTimer: 0,
+    debug: false,
+  };
+
+  const ANOMALY_NAMES = {
+    red_lights: '全區紅燈警戒',
+    giant_baseball: '大廳漂浮巨型棒球',
+    shadow_figure: '遠端黑影',
+    floating_chairs: '漂浮藍椅',
+    blood_puddle: '地面血漬',
+    glowing_eyes: '樓梯紅眼',
+    flipped_signs: '2F 區號牌上下顛倒',
+    blinding_tower: '深夜燈柱暴亮',
+    blue_power_scoreboard: '外野 BLUE POWER 大螢幕',
   };
 
   function playElevatorDing() {
@@ -320,6 +333,27 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       ui.modeBadge.textContent =
         state.mode === 'single' ? 'A：單側模式' : 'B：雙側模式';
     }
+    if (ui.debugBanner) {
+      if (!state.debug) {
+        ui.debugBanner.classList.add('hidden');
+      } else {
+        ui.debugBanner.classList.remove('hidden');
+        if (!state.hasAnomaly) {
+          ui.debugBanner.textContent = 'DEBUG：本局正常（無異變）';
+        } else if (state.pendingWingAnomaly) {
+          ui.debugBanner.textContent = 'DEBUG：本局有異變（將於選邊後生成於該側）';
+        } else {
+          const name = ANOMALY_NAMES[state.anomalyId] || state.anomalyId;
+          const scopeLabel =
+            state.anomalyScope === 'center'
+              ? '全場／中央'
+              : state.anomalyScope === 'left'
+                ? '左側 A 區'
+                : '右側 B 區';
+          ui.debugBanner.textContent = `DEBUG：${name}（${scopeLabel}）`;
+        }
+      }
+    }
   }
 
   function showToast(text, isError = false) {
@@ -522,6 +556,11 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       state.phase = 'playing';
       setSubtitle('');
       setupRound(true);
+    },
+    toggleDebug() {
+      state.debug = !state.debug;
+      updateHud();
+      return state.debug;
     },
     restart() {
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');

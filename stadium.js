@@ -199,6 +199,7 @@ async function init() {
       skipIntroBtn: document.getElementById('skipIntroBtn'),
       elevatorPanel: document.getElementById('elevatorPanel'),
       openingOverlay: document.getElementById('openingOverlay'),
+      debugBanner: document.getElementById('debugBanner'),
     },
   });
 
@@ -224,6 +225,11 @@ async function init() {
     gameLoop.chooseIntroMode('both');
   });
   document.getElementById('skipIntroBtn')?.addEventListener('click', () => gameLoop.skipIntro());
+  const debugBtn = document.getElementById('debugBtn');
+  debugBtn?.addEventListener('click', () => {
+    const active = gameLoop.toggleDebug();
+    debugBtn.classList.toggle('active', active);
+  });
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') applyMode(currentMode === 'single' ? 'both' : 'single');
