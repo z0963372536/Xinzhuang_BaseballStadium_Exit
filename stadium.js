@@ -6,7 +6,6 @@ import {
   createWhiteLineTextures,
   createGreenLineTextures,
   createConcreteTexture,
-  createOilPaintedPillarTexture,
   createTactileTexture,
 } from './art/textures.js';
 import { createProceduralProbe } from './art/probe.js';
@@ -99,6 +98,21 @@ async function init() {
   const wallTex = createConcreteTexture('#c6c7c2', true);
   wallTex.repeat.set(6, 2);
 
+  const ceilingPaintTex = new THREE.Texture();
+  ceilingPaintTex.wrapS = THREE.RepeatWrapping;
+  ceilingPaintTex.wrapT = THREE.RepeatWrapping;
+  ceilingPaintTex.colorSpace = THREE.SRGBColorSpace;
+  ceilingPaintTex.repeat.set(3, 3);
+
+  const whitePaintTex = new THREE.TextureLoader().load('/assets/white-paint-tex.jpg', (tex) => {
+    ceilingPaintTex.image = tex.image;
+    ceilingPaintTex.needsUpdate = true;
+  });
+  whitePaintTex.wrapS = THREE.RepeatWrapping;
+  whitePaintTex.wrapT = THREE.RepeatWrapping;
+  whitePaintTex.colorSpace = THREE.SRGBColorSpace;
+  whitePaintTex.repeat.set(1, 2);
+
   const materials = {
     floorMat: new THREE.MeshStandardMaterial({
       map: floorTex.map,
@@ -140,10 +154,11 @@ async function init() {
       roughness: 0.88,
     }),
     pillarPaintMat: new THREE.MeshStandardMaterial({
-      map: createOilPaintedPillarTexture('#dbd8cf'),
+      map: whitePaintTex,
       roughness: 0.34,
       metalness: 0.06,
     }),
+    ceilingPaintTex,
     wallMat: new THREE.MeshStandardMaterial({
       map: wallTex,
       roughness: 0.82,

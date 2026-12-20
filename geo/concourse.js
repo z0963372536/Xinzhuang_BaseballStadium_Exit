@@ -13,8 +13,10 @@ export function buildConcourse(scene, materials) {
   const { ceilingHeight, tilesAcross, tileSize } = STADIUM_LAYOUT;
 
   const ceilMat = new THREE.MeshStandardMaterial({
-    color: 0xcdcbc2,
-    roughness: 0.85,
+    map: materials.ceilingPaintTex || null,
+    color: materials.ceilingPaintTex ? 0xffffff : 0xcdcbc2,
+    roughness: 0.42,
+    metalness: 0.05,
     emissive: new THREE.Color(0xcdcbc2),
     emissiveIntensity: 0.0,
     side: THREE.DoubleSide,
