@@ -163,14 +163,19 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const tmpLightPos = new THREE.Vector3();
   let blackoutPending = false;
 
-  // Pre-create blackout elevator beacon with intensity 0 so toggling it never triggers WebGL shader recompilation
+  // Pre-create blackout elevator beacon & reusable anomaly PointLight with intensity 0
+  // so toggling any anomaly never triggers WebGL shader recompilation
   const elevBeacon = new THREE.PointLight(0xe0f2fe, 0, 18, 1.5);
   elevBeacon.position.set(0, 2.6, -6.6);
   scene.add(elevBeacon);
 
+  const anomalyPointLight = new THREE.PointLight(0xffffff, 0, 55);
+  scene.add(anomalyPointLight);
+
   function clearAnomalies() {
     blackoutPending = false;
     elevBeacon.intensity = 0;
+    anomalyPointLight.intensity = 0;
     scene.environmentIntensity = origEnvIntensity;
     for (const [light, origInt] of savedLights.entries()) {
       light.intensity = origInt;
@@ -242,9 +247,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
     if (pick === 'red_lights') {
       materials.lightStripMat.color.setHex(0xff1e2d);
-      const redGlow = new THREE.PointLight(0xff1e2d, 10, 26);
-      redGlow.position.set(midPos.x, 3.6, midPos.z);
-      anomalyGroup.add(redGlow);
+      anomalyPointLight.color.setHex(0xff1e2d);
+      anomalyPointLight.intensity = 10;
+      anomalyPointLight.distance = 26;
+      anomalyPointLight.position.set(midPos.x, 3.6, midPos.z);
     } else if (pick === 'giant_baseball') {
       const ball = new THREE.Mesh(
         new THREE.SphereGeometry(1.55, 24, 24),
@@ -253,9 +259,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       ball.position.set(midPos.x, 2.0, midPos.z);
       ball.userData.floatBase = 2.0;
       anomalyGroup.add(ball);
-      const ballLight = new THREE.PointLight(0xffffff, 4, 12);
-      ballLight.position.set(midPos.x, 3.6, midPos.z);
-      anomalyGroup.add(ballLight);
+      anomalyPointLight.color.setHex(0xffffff);
+      anomalyPointLight.intensity = 4;
+      anomalyPointLight.distance = 12;
+      anomalyPointLight.position.set(midPos.x, 3.6, midPos.z);
     } else if (pick === 'shadow_figure') {
       const fig = new THREE.Group();
       const mat = new THREE.MeshBasicMaterial({ color: 0x050608 });
@@ -334,9 +341,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       }
     } else if (pick === 'blinding_tower') {
       const pEnd = PILLAR_PAIRS[isRight ? 29 : 0];
-      const flare = new THREE.PointLight(0xe0f2fe, 45, 55);
-      flare.position.set(pEnd.outer.x, 12, pEnd.outer.z);
-      anomalyGroup.add(flare);
+      anomalyPointLight.color.setHex(0xe0f2fe);
+      anomalyPointLight.intensity = 45;
+      anomalyPointLight.distance = 55;
+      anomalyPointLight.position.set(pEnd.outer.x, 12, pEnd.outer.z);
     } else if (pick === 'blue_power_scoreboard') {
       if (groups.infield?.userData.sbScreenMat) {
         const m = groups.infield.userData.sbScreenMat;
@@ -350,7 +358,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
-        if (obj === elevBeacon) return;
+        if (obj === elevBeacon || obj === anomalyPointLight) return;
         let p = obj.parent;
         while (p) {
           if (p === anomalyGroup) return;
