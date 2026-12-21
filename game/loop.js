@@ -435,7 +435,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'dancing_coach',
       'trash_cans_outer',
       'net_gone_baseballs',
-      'light_show_phase1',
+      ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
@@ -552,7 +552,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             'blue_power_scoreboard',
             'trash_cans_outer',
             'net_gone_baseballs',
-            'light_show_phase1',
+            ...(state.inning === 9 ? ['light_show_phase1'] : []),
           ];
           const pick = centerPool[Math.floor(Math.random() * centerPool.length)];
           state.anomalyId = pick;

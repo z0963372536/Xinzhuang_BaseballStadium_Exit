@@ -7,7 +7,7 @@ const ANOMALY_OPTIONS = [
   { id: 'dancing_coach', label: '指導教練區黑影投手' },
   { id: 'trash_cans_outer', label: '垃圾桶移至外柱' },
   { id: 'net_gone_baseballs', label: '護網消失＋飛來棒球' },
-  { id: 'light_show_phase1', label: '燈光秀（階段 1）' },
+  { id: 'light_show_phase1', label: '燈光秀' },
 ];
 
 const ANOMALY_NAME_MAP = Object.fromEntries(ANOMALY_OPTIONS.map((o) => [o.id, o.label]));
