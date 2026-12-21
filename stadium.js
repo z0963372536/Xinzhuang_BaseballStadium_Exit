@@ -42,7 +42,7 @@ async function init() {
     antialias: !isMobile,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.35 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = isMobile ? 0.72 : 0.58;
@@ -108,7 +108,7 @@ async function init() {
   const sunLight = new THREE.DirectionalLight(0x384b6b, 0.12);
   sunLight.position.set(28, 45, -35);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+  sunLight.shadow.mapSize.set(isMobile ? 512 : 2048, isMobile ? 512 : 2048);
   sunLight.shadow.camera.left = -110;
   sunLight.shadow.camera.right = 110;
   sunLight.shadow.camera.top = 110;

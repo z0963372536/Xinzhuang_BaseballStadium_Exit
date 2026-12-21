@@ -871,6 +871,12 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   };
 
   const maxAngle = 0.88; // ~50 deg each side -> rainbow wiper arc
+  const tmpCol = new THREE.Color();
+  const isMobileLightShow =
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.matchMedia?.('(pointer: coarse)').matches;
+  const sbDrawInterval = isMobileLightShow ? 0.06 : 0.045;
   group.userData.updateFans = (nowSec) => {
     for (let i = 0; i < count; i++) {
       const f = fans[i];
@@ -930,7 +936,6 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     const dt = prevNowSec === null ? 0.016 : Math.min(0.05, Math.max(0, nowSec - prevNowSec));
     prevNowSec = nowSec;
     const cycleT = nowSec % 13.0;
-    const tmpCol = new THREE.Color();
     let ribScrollSpeed = 0.28;
     let ribInt = 0.85;
 
@@ -1078,7 +1083,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         rightSbMesh.castShadow = false;
         rightSbMesh.receiveShadow = false;
       }
-      if (lastSbDraw < 0 || nowSec - lastSbDraw >= 0.045) {
+      if (lastSbDraw < 0 || nowSec - lastSbDraw >= sbDrawInterval) {
         lastSbDraw = nowSec;
         drawRightScoreboard(nowSec, cycleT);
       }

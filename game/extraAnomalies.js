@@ -764,6 +764,7 @@ export function createExtraAnomalies({
   }
 
   function update(dt, nowSec, playerPos) {
+    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound) return;
     if (deskActive && !deskVanished && serviceDeskFigure && deskAnchor) {
       const dx = deskAnchor.x - playerPos.x;
       const dz = deskAnchor.z - playerPos.z;
