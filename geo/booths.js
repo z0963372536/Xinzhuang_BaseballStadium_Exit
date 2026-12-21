@@ -83,6 +83,7 @@ export function buildBooths(scene, materials) {
   const infoDesk = createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials);
   group.add(infoDesk);
   group.userData.serviceDeskAnchor = infoDesk.userData.serviceDeskAnchor;
+  group.userData.infoSignMats = infoDesk.userData.infoSignMats;
 
   // 3. Taipei Fubon Bank ATM + Corridor + Folding Tables between 右2 and 右3 (bay 16, Photo 48abd54f)
   group.add(createRight23Bay(PILLAR_PAIRS[16], PILLAR_PAIRS[17], materials));
@@ -983,6 +984,14 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   const p1Sign = ((p1.outer.x - midX) * ux + (p1.outer.z - midZ) * uz) >= 0 ? 1 : -1;
   const cCenterX = p1Sign * (bayLen * 0.14);
   const counterW = bayLen * 0.62;
+  infoGroup.userData.serviceDeskAnchor = {
+    x: midX + ux * cCenterX + nx * 2.0,
+    z: midZ + uz * cCenterX + nz * 2.0,
+    backX: midX + ux * cCenterX + nx * 2.75,
+    backZ: midZ + uz * cCenterX + nz * 2.75,
+    lookX: midX + ux * cCenterX - nx * 5,
+    lookZ: midZ + uz * cCenterX - nz * 5,
+  };
 
   const navyMat = new THREE.MeshStandardMaterial({ color: 0x133066, roughness: 0.55 });
   const woodTopMat = new THREE.MeshStandardMaterial({ color: 0xc28a5a, roughness: 0.45 });
@@ -1135,6 +1144,7 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
   const iEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
   const iFaceMatTop = new THREE.MeshBasicMaterial({ map: makeIDiscTex(false) });
   const iFaceMatBottom = new THREE.MeshBasicMaterial({ map: makeIDiscTex(true) });
+  infoGroup.userData.infoSignMats = [iFaceMatTop, iFaceMatBottom];
   const iRing = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24),
     [iEdgeMat, iFaceMatTop, iFaceMatBottom]

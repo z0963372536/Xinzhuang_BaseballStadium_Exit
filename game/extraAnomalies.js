@@ -56,7 +56,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     const center = new THREE.Vector3();
     box.getSize(size);
     box.getCenter(center);
-    const scale = size.y > 0.001 ? 1.72 / size.y : 1;
+    const scale = size.y > 0.001 ? 1.82 / size.y : 1;
 
     const wrapper = new THREE.Group();
     clone.scale.multiplyScalar(scale);
@@ -67,13 +67,20 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     serviceDeskFigure = wrapper;
   }
 
+  const deskBackLight = new THREE.PointLight(0x93c5fd, 0, 8, 1.8);
+  deskBackLight.castShadow = false;
+  rootGroup.add(deskBackLight);
+  let deskActive = false;
+
   function activateServiceDeskFigure() {
     const anchor = groups.booths?.userData.serviceDeskAnchor;
     if (!serviceDeskFigure || !anchor) return;
+    deskActive = true;
     serviceDeskFigure.position.set(anchor.x, 0, anchor.z);
     serviceDeskFigure.lookAt(anchor.lookX, 0, anchor.lookZ);
-    serviceDeskFigure.rotation.x = 0.06; // subtle downward stare
     serviceDeskFigure.visible = true;
+    deskBackLight.position.set(anchor.backX, 2.05, anchor.backZ);
+    deskBackLight.intensity = 4.2;
   }
 
   // 3. outfield_light_tower_on: brighten one tower's bulbs + 1 diagonal beam + ground spot on empty grass
@@ -161,77 +168,95 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     towerSpotMesh.visible = true;
   }
 
-  // 4. floor_pattern_blue: procedural blue-grid floor CanvasTexture swapping white tiles to blue
+  // 4. floor_pattern_blue: preserve tartan plaid, grout & green/dark tiles; replace only cream/white/yellow tiles with blue
   const origFloorMap = materials.floorMat.map;
-  const blueCanvas = document.createElement('canvas');
-  blueCanvas.width = 256;
-  blueCanvas.height = 256;
-  const bfCtx = blueCanvas.getContext('2d');
-  bfCtx.fillStyle = '#0f2557';
-  bfCtx.fillRect(0, 0, 256, 256);
-  const tileBlues = ['#1d4ed8', '#2563eb', '#1e40af', '#3b82f6'];
-  const cell = 64;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
-      bfCtx.fillStyle = tileBlues[(r * 3 + c) % tileBlues.length];
-      bfCtx.fillRect(c * cell + 3, r * cell + 3, cell - 6, cell - 6);
+  let blueFloorTex = null;
+  function getBlueFloorTex() {
+    if (blueFloorTex) return blueFloorTex;
+    const srcImg = origFloorMap?.image;
+    const w = srcImg?.width || 256;
+    const h = srcImg?.height || 256;
+    const blueCanvas = document.createElement('canvas');
+    blueCanvas.width = w;
+    blueCanvas.height = h;
+    const bfCtx = blueCanvas.getContext('2d');
+    if (srcImg) {
+      bfCtx.drawImage(srcImg, 0, 0, w, h);
+      const imgData = bfCtx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        // Match cream / off-white / light-yellow tiles while preserving grout (#6b675f), grey (#8d867d), and green (#62745e)
+        if (r > 180 && g > 170 && b > 140) {
+          const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+          data[i] = Math.round(lum * 38);
+          data[i + 1] = Math.round(lum * 112);
+          data[i + 2] = Math.round(lum * 238);
+        }
+      }
+      bfCtx.putImageData(imgData, 0, 0);
     }
+    blueFloorTex = new THREE.CanvasTexture(blueCanvas);
+    blueFloorTex.colorSpace = THREE.SRGBColorSpace;
+    blueFloorTex.wrapS = origFloorMap ? origFloorMap.wrapS : THREE.RepeatWrapping;
+    blueFloorTex.wrapT = origFloorMap ? origFloorMap.wrapT : THREE.RepeatWrapping;
+    if (origFloorMap?.repeat) blueFloorTex.repeat.copy(origFloorMap.repeat);
+    return blueFloorTex;
   }
-  const blueFloorTex = new THREE.CanvasTexture(blueCanvas);
-  blueFloorTex.colorSpace = THREE.SRGBColorSpace;
-  blueFloorTex.wrapS = THREE.RepeatWrapping;
-  blueFloorTex.wrapT = THREE.RepeatWrapping;
-  if (origFloorMap?.repeat) blueFloorTex.repeat.copy(origFloorMap.repeat);
 
   function activateFloorBlue() {
-    materials.floorMat.map = blueFloorTex;
+    materials.floorMat.map = getBlueFloorTex();
     materials.floorMat.needsUpdate = true;
   }
 
-  // 5. heavy_thunderstorm: storm sky dome + rain Points + lightning flash + looped thunder audio
-  const stormCanvas = document.createElement('canvas');
-  stormCanvas.width = 256;
-  stormCanvas.height = 128;
-  const stCtx = stormCanvas.getContext('2d');
-  const stGrad = stCtx.createLinearGradient(0, 0, 0, 128);
-  stGrad.addColorStop(0.0, '#070b14');
-  stGrad.addColorStop(0.45, '#111a2e');
-  stGrad.addColorStop(0.85, '#1b263b');
-  stGrad.addColorStop(1.0, '#0a0f1a');
-  stCtx.fillStyle = stGrad;
-  stCtx.fillRect(0, 0, 256, 128);
-  const stormTex = new THREE.CanvasTexture(stormCanvas);
+  // 5. heavy_thunderstorm: thunderstorm.jpeg sky dome + LineSegments rain streaks + lightning flash + looped thunder audio
+  const stormTex = new THREE.TextureLoader().load('./thunderstorm.jpeg');
   stormTex.colorSpace = THREE.SRGBColorSpace;
-  const stormDome = new THREE.Mesh(
-    new THREE.SphereGeometry(330, 24, 14),
-    new THREE.MeshBasicMaterial({ map: stormTex, side: THREE.BackSide, fog: false, depthWrite: false })
-  );
+  stormTex.wrapS = THREE.RepeatWrapping;
+  stormTex.wrapT = THREE.ClampToEdgeWrapping;
+  const stormDomeMat = new THREE.MeshBasicMaterial({
+    map: stormTex,
+    color: 0x333b48,
+    side: THREE.BackSide,
+    fog: false,
+    depthWrite: false,
+  });
+  const stormDome = new THREE.Mesh(new THREE.SphereGeometry(330, 32, 18), stormDomeMat);
   stormDome.visible = false;
   rootGroup.add(stormDome);
 
-  const rainCount = 700;
-  const rainPos = new Float32Array(rainCount * 3);
+  const rainCount = 550;
+  const rainLen = 1.45;
+  const rainSlantX = -0.14;
+  const rainPos = new Float32Array(rainCount * 6);
   for (let i = 0; i < rainCount; i++) {
-    rainPos[i * 3] = (Math.random() - 0.5) * 120;
-    rainPos[i * 3 + 1] = Math.random() * 24;
-    rainPos[i * 3 + 2] = -Math.random() * 135;
+    const rx = (Math.random() - 0.5) * 120;
+    const ry = Math.random() * 24;
+    const rz = -Math.random() * 135;
+    rainPos[i * 6] = rx;
+    rainPos[i * 6 + 1] = ry;
+    rainPos[i * 6 + 2] = rz;
+    rainPos[i * 6 + 3] = rx + rainSlantX;
+    rainPos[i * 6 + 4] = ry - rainLen;
+    rainPos[i * 6 + 5] = rz;
   }
   const rainGeo = new THREE.BufferGeometry();
   const rainAttr = new THREE.BufferAttribute(rainPos, 3);
   rainGeo.setAttribute('position', rainAttr);
-  const rainPoints = new THREE.Points(
+  const rainLines = new THREE.LineSegments(
     rainGeo,
-    new THREE.PointsMaterial({
-      color: 0xcbd5e1,
-      size: 0.22,
+    new THREE.LineBasicMaterial({
+      color: 0xb8c7e0,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.42,
       depthWrite: false,
     })
   );
-  rainPoints.frustumCulled = false;
-  rainPoints.visible = false;
-  rootGroup.add(rainPoints);
+  rainLines.frustumCulled = false;
+  rainLines.visible = false;
+  rootGroup.add(rainLines);
 
   const thunderAudio = new Audio('./assets/pwlpl-heavy-thunderstorm-sound-effect-473418.mp3');
   thunderAudio.loop = true;
@@ -248,8 +273,9 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     nextLightningTimer = 2.5 + Math.random() * 3.5;
     lightningFlashTimer = 0;
     if (scene.userData.skyDome) scene.userData.skyDome.visible = false;
+    stormDomeMat.color.setHex(0x333b48);
     stormDome.visible = true;
-    rainPoints.visible = true;
+    rainLines.visible = true;
     if (scene.background) scene.background.setHex(0x0b1220);
     if (scene.fog) scene.fog.color.setHex(0x0b1220);
     thunderAudio.currentTime = 0;
@@ -335,7 +361,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   fireCracklingAudio.preload = 'auto';
   fireCracklingAudio.volume = 0.65;
 
-  let burnTargetBin = null;
+  let burnActiveRound = false;
   let burnTriggered = false;
 
   fireRushAudio.addEventListener('ended', () => {
@@ -346,9 +372,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   });
 
   function activateBurningTrashCan() {
-    const entries = groups.pillars?.userData.trashCanEntries || [];
-    if (entries.length === 0) return;
-    burnTargetBin = entries[Math.floor(Math.random() * entries.length)];
+    burnActiveRound = true;
     burnTriggered = false;
     fireGroup.visible = false;
     fireLight.intensity = 0;
@@ -368,7 +392,13 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
 
   function clear() {
     if (extraTrashCanMesh) extraTrashCanMesh.visible = false;
+    deskActive = false;
+    deskBackLight.intensity = 0;
     if (serviceDeskFigure) serviceDeskFigure.visible = false;
+    const signMats = groups.booths?.userData.infoSignMats;
+    if (signMats) {
+      for (const m of signMats) m.color.setHex(0xffffff);
+    }
 
     if (activeTowerEntry) {
       activeTowerEntry.bulbs.material = activeTowerEntry.origMat;
@@ -385,7 +415,8 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     if (thunderActive) {
       thunderActive = false;
       stormDome.visible = false;
-      rainPoints.visible = false;
+      stormDomeMat.color.setHex(0x333b48);
+      rainLines.visible = false;
       if (scene.userData.skyDome) scene.userData.skyDome.visible = true;
       if (scene.background) scene.background.setHex(origBgHex);
       if (scene.fog) scene.fog.color.setHex(origFogHex);
@@ -394,7 +425,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
       thunderAudio.currentTime = 0;
     }
 
-    burnTargetBin = null;
+    burnActiveRound = false;
     burnTriggered = false;
     fireGroup.visible = false;
     fireLight.intensity = 0;
@@ -405,11 +436,22 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   }
 
   function update(dt, nowSec, playerPos) {
+    if (deskActive && serviceDeskFigure) {
+      serviceDeskFigure.lookAt(playerPos.x, 0, playerPos.z);
+      const signMats = groups.booths?.userData.infoSignMats;
+      if (signMats) {
+        const flick = Math.sin(nowSec * 23.0) * Math.sin(nowSec * 11.0);
+        const colHex = flick > 0.35 ? 0x263244 : 0xffffff;
+        for (const m of signMats) m.color.setHex(colHex);
+      }
+    }
+
     if (thunderActive) {
       for (let i = 0; i < rainCount; i++) {
-        let ry = rainPos[i * 3 + 1] - dt * 24;
+        let ry = rainPos[i * 6 + 1] - dt * 28;
         if (ry < -6.5) ry = 22;
-        rainPos[i * 3 + 1] = ry;
+        rainPos[i * 6 + 1] = ry;
+        rainPos[i * 6 + 4] = ry - rainLen;
       }
       rainAttr.needsUpdate = true;
 
@@ -420,25 +462,31 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
       }
       if (lightningFlashTimer > 0) {
         lightningFlashTimer -= dt;
+        stormDomeMat.color.setHex(0x94a3b8);
         scene.environmentIntensity = 1.65;
         if (scene.background) scene.background.setHex(0x64748b);
       } else {
+        stormDomeMat.color.setHex(0x333b48);
         scene.environmentIntensity = origEnvIntensity;
         if (scene.background) scene.background.setHex(0x0b1220);
       }
     }
 
-    if (burnTargetBin) {
+    if (burnActiveRound) {
       if (!burnTriggered) {
-        const d = Math.hypot(playerPos.x - burnTargetBin.innerX, playerPos.z - burnTargetBin.innerZ);
-        if (d < 7.5) {
-          burnTriggered = true;
-          fireGroup.position.set(burnTargetBin.innerX, 0, burnTargetBin.innerZ);
-          fireGroup.visible = true;
-          fireRushAudio.currentTime = 0;
-          fireRushAudio.play().catch(() => {});
-          fireCracklingAudio.currentTime = 0;
-          fireCracklingAudio.play().catch(() => {});
+        const entries = groups.pillars?.userData.trashCanEntries || [];
+        for (const entry of entries) {
+          const d = Math.hypot(playerPos.x - entry.innerX, playerPos.z - entry.innerZ);
+          if (d < 5.2) {
+            burnTriggered = true;
+            fireGroup.position.set(entry.innerX, 0, entry.innerZ);
+            fireGroup.visible = true;
+            fireRushAudio.currentTime = 0;
+            fireRushAudio.play().catch(() => {});
+            fireCracklingAudio.currentTime = 0;
+            fireCracklingAudio.play().catch(() => {});
+            break;
+          }
         }
       }
       if (burnTriggered) {
