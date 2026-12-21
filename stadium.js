@@ -297,6 +297,12 @@ async function init() {
     renderer.render(scene, camera);
   }
 
+  if (import.meta.env.DEV) {
+    import('./game/debugPanel.js').then(({ mountDebugPanel }) => {
+      mountDebugPanel(gameLoop);
+    });
+  }
+
   requestAnimationFrame(animate);
 }
 

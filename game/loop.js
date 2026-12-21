@@ -347,7 +347,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }
   }
 
-  function spawnAnomaly(wing) {
+  function spawnAnomaly(wing, forcedPick = null) {
     const isRight = wing === 'right';
     const midBay = isRight ? 20 : 9;
     const pMid = PILLAR_PAIRS[midBay];
@@ -365,7 +365,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'trash_cans_outer',
       'net_gone_baseballs',
     ];
-    const pick = anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
+    const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
 
     state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
@@ -444,7 +444,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     setTimeout(() => ui.toastEl.classList.remove('visible'), 2600);
   }
 
-  function setupRound(resetInning = false, keepView = false) {
+  function setupRound(resetInning = false, keepView = false, forcedPick = null) {
     if (resetInning) {
       state.inning = 1;
       state.finished = false;
@@ -458,10 +458,17 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     state.pendingWingAnomaly = false;
     barrierGroup.visible = false;
 
-    // Inning 1 is always normal so the player sees the baseline; Innings 2..9 have ~60% anomaly chance
-    state.hasAnomaly = state.inning > 1 && Math.random() < 0.6;
+    // Inning 1 is always normal unless forced; Innings 2..9 have ~60% anomaly chance
+    state.hasAnomaly =
+      forcedPick === 'normal'
+        ? false
+        : forcedPick
+          ? true
+          : state.inning > 1 && Math.random() < 0.6;
     if (state.hasAnomaly) {
-      if (state.mode === 'single') {
+      if (forcedPick) {
+        spawnAnomaly(state.lastVisitedSide || 'right', forcedPick);
+      } else if (state.mode === 'single') {
         // In Mode A, spawn center anomaly immediately or wait until player picks Left/Right to spawn on that wing
         if (Math.random() < 0.35) {
           const centerPool = [
@@ -633,6 +640,32 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   startIntro();
 
   return {
+    getDebugState() {
+      return {
+        inning: state.inning,
+        phase: state.phase,
+        mode: state.mode,
+        hasAnomaly: state.hasAnomaly,
+        anomalyId: state.anomalyId,
+        anomalyScope: state.anomalyScope,
+      };
+    },
+    forceRound(anomalyId, targetInning) {
+      if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');
+      if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+      if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
+      if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
+      if (ui.fadeEl) ui.fadeEl.classList.remove('active', 'fail');
+      state.transitioning = false;
+      state.finished = false;
+      state.phase = 'playing';
+      player.setFrozen(false);
+      setSubtitle('');
+      if (typeof targetInning === 'number') state.inning = targetInning;
+      if (randomizeCorridorLights) randomizeCorridorLights();
+      setupRound(false, false, anomalyId);
+      nightAmbience.start();
+    },
     setMode(newMode) {
       state.mode = newMode === 'both' || newMode === 'random_elevator' ? 'both' : 'single';
       if (randomizeCorridorLights) randomizeCorridorLights();

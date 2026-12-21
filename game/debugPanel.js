@@ -1,0 +1,192 @@
+const ANOMALY_OPTIONS = [
+  { id: 'normal', label: '無異常 / 正常回合' },
+  { id: 'red_lights', label: '紅燈變異' },
+  { id: 'flipped_signs', label: '招牌倒掛' },
+  { id: 'blue_power_scoreboard', label: '藍色大螢幕（Blue Power / FA）' },
+  { id: 'blackout_elevator', label: '關燈停電變異' },
+  { id: 'dancing_coach', label: '指導教練區黑影投手' },
+  { id: 'trash_cans_outer', label: '垃圾桶移至外柱' },
+  { id: 'net_gone_baseballs', label: '護網消失＋飛來棒球' },
+];
+
+const ANOMALY_NAME_MAP = Object.fromEntries(ANOMALY_OPTIONS.map((o) => [o.id, o.label]));
+
+/**
+ * Mounts a collapsible local-only Debug Mode floating panel.
+ * Dynamically imported exclusively when `import.meta.env.DEV` is true.
+ */
+export function mountDebugPanel(gameLoop) {
+  if (!import.meta.env.DEV) return;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #debugPanel {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 40;
+      width: 272px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      font-family: "Noto Sans TC", system-ui, sans-serif;
+      font-size: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+      pointer-events: auto;
+      user-select: text;
+    }
+    #debugPanelHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: rgba(30, 41, 59, 0.95);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      font-weight: 700;
+      color: #38bdf8;
+      cursor: pointer;
+    }
+    #debugPanel.collapsed #debugPanelBody {
+      display: none;
+    }
+    #debugPanelBody {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dbg-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.4;
+    }
+    .dbg-label {
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .dbg-val {
+      color: #f8fafc;
+      font-weight: 600;
+      text-align: right;
+      word-break: break-all;
+    }
+    .dbg-val.is-anomaly {
+      color: #fbbf24;
+    }
+    .dbg-val.is-normal {
+      color: #4ade80;
+    }
+    #debugPanelBody select,
+    #debugPanelBody input {
+      width: 100%;
+      padding: 5px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+      box-sizing: border-box;
+    }
+    #debugApplyBtn {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 6px;
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #debugApplyBtn:hover {
+      background: #0ea5e9;
+    }
+  `;
+  document.head.appendChild(style);
+
+  const panel = document.createElement('div');
+  panel.id = 'debugPanel';
+  panel.innerHTML = `
+    <div id="debugPanelHeader">
+      <span>DEBUG MODE（僅本機開發）</span>
+      <span id="debugToggleText">收合</span>
+    </div>
+    <div id="debugPanelBody">
+      <div class="dbg-row">
+        <span class="dbg-label">當前局數</span>
+        <span class="dbg-val" id="dbgInning">-</span>
+      </div>
+      <div class="dbg-row">
+        <span class="dbg-label">異常回合</span>
+        <span class="dbg-val" id="dbgIsAnomaly">-</span>
+      </div>
+      <div class="dbg-row">
+        <span class="dbg-label">異常事件</span>
+        <span class="dbg-val" id="dbgAnomalyName">-</span>
+      </div>
+      <div class="dbg-row">
+        <span class="dbg-label">異常 ID</span>
+        <span class="dbg-val" id="dbgAnomalyId">-</span>
+      </div>
+      <hr style="border:none;border-top:1px solid rgba(148,163,184,0.18);margin:2px 0;" />
+      <label class="dbg-label" for="dbgSelect">強制指定下一個事件</label>
+      <select id="dbgSelect">
+        ${ANOMALY_OPTIONS.map((o) => `<option value="${o.id}">${o.label} (${o.id})</option>`).join('')}
+      </select>
+      <div class="dbg-row" style="align-items:center;">
+        <label class="dbg-label" for="dbgInningInput">指定局數 (1-9)</label>
+        <input id="dbgInningInput" type="number" min="1" max="9" value="2" style="width:68px;" />
+      </div>
+      <button id="debugApplyBtn" type="button">強制切換並重置回合</button>
+    </div>
+  `;
+
+  // Prevent clicks/touches on the Debug Panel from triggering Pointer Lock or mobile touch zones
+  for (const evt of ['click', 'mousedown', 'pointerdown', 'touchstart']) {
+    panel.addEventListener(evt, (e) => e.stopPropagation());
+  }
+  document.body.appendChild(panel);
+
+  const header = panel.querySelector('#debugPanelHeader');
+  const toggleText = panel.querySelector('#debugToggleText');
+  const inningEl = panel.querySelector('#dbgInning');
+  const isAnomalyEl = panel.querySelector('#dbgIsAnomaly');
+  const anomalyNameEl = panel.querySelector('#dbgAnomalyName');
+  const anomalyIdEl = panel.querySelector('#dbgAnomalyId');
+  const selectEl = panel.querySelector('#dbgSelect');
+  const inningInputEl = panel.querySelector('#dbgInningInput');
+  const applyBtn = panel.querySelector('#debugApplyBtn');
+
+  header.addEventListener('click', () => {
+    const collapsed = panel.classList.toggle('collapsed');
+    toggleText.textContent = collapsed ? '展開' : '收合';
+  });
+
+  function refresh() {
+    const s = gameLoop.getDebugState();
+    inningEl.textContent = `第 ${s.inning} / 9 局 (${s.phase})`;
+    isAnomalyEl.textContent = s.hasAnomaly ? '是（有異常）' : '否（正常）';
+    isAnomalyEl.className = `dbg-val ${s.hasAnomaly ? 'is-anomaly' : 'is-normal'}`;
+    if (s.hasAnomaly && s.anomalyId) {
+      anomalyNameEl.textContent = ANOMALY_NAME_MAP[s.anomalyId] || s.anomalyId;
+      anomalyIdEl.textContent = `${s.anomalyId} [${s.anomalyScope}]`;
+    } else {
+      anomalyNameEl.textContent = '無（正常回合）';
+      anomalyIdEl.textContent = 'none';
+    }
+  }
+
+  applyBtn.addEventListener('click', () => {
+    const targetId = selectEl.value;
+    const rawInning = parseInt(inningInputEl.value, 10);
+    const targetInning = Number.isFinite(rawInning) ? Math.min(9, Math.max(1, rawInning)) : undefined;
+    gameLoop.forceRound(targetId, targetInning);
+    refresh();
+  });
+
+  refresh();
+  setInterval(refresh, 200);
+}
