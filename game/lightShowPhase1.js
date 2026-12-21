@@ -507,20 +507,50 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   });
   let lastSbDraw = -1;
 
-  // Light Show BGM (./assets/lightsohw.mp3) with fade-in/out & mobile autoplay fallback
+  // Light Show BGM (./assets/lightsohw.mp3) single-play + ended/fallback auto-restore
+  const onLightShowEnded = typeof stadiumHooks.onLightShowEnded === 'function' ? stadiumHooks.onLightShowEnded : null;
   const lightShowAudio = new Audio('./assets/lightsohw.mp3');
-  lightShowAudio.loop = true;
+  lightShowAudio.loop = false;
   lightShowAudio.preload = 'auto';
   lightShowAudio.volume = 0;
   const TARGET_BGM_VOLUME = 0.7;
+  const DEFAULT_FALLBACK_MS = 72000;
   let audioWanted = false;
   let fadeOutTimer = null;
+  let fallbackTimer = null;
+
+  function clearFallbackTimer() {
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+  }
+
+  function finishLightShow() {
+    if (!audioWanted) return;
+    stopLightShowAudio();
+    if (onLightShowEnded) onLightShowEnded();
+  }
+
+  function scheduleFallbackTimer() {
+    clearFallbackTimer();
+    const durMs =
+      Number.isFinite(lightShowAudio.duration) && lightShowAudio.duration > 1
+        ? Math.ceil(lightShowAudio.duration * 1000) + 500
+        : DEFAULT_FALLBACK_MS;
+    fallbackTimer = setTimeout(finishLightShow, durMs);
+  }
+
+  lightShowAudio.addEventListener('ended', finishLightShow);
+  lightShowAudio.addEventListener('loadedmetadata', () => {
+    if (audioWanted) scheduleFallbackTimer();
+  });
 
   function unlockAndPlayBgm() {
     if (!audioWanted) return;
     if (lightShowAudio.paused) {
       lightShowAudio.play().catch(() => {
-        // Blocked by mobile/browser autoplay policy; next user interaction will retry
+        // Blocked by mobile/browser autoplay policy; fallback timer will still end & restore cleanly
       });
     }
   }
@@ -538,12 +568,14 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       audioWanted = true;
       lightShowAudio.volume = 0;
       lightShowAudio.currentTime = 0;
+      scheduleFallbackTimer();
       unlockAndPlayBgm();
     }
   }
 
   function stopLightShowAudio() {
     audioWanted = false;
+    clearFallbackTimer();
     if (fadeOutTimer !== null) {
       clearInterval(fadeOutTimer);
       fadeOutTimer = null;

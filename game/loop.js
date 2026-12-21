@@ -319,6 +319,11 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       leftScoreboardMesh: groups.infield?.userData.leftScoreboardMesh || null,
       upperFanSeatAnchors: groups.infield?.userData.upperFanSeatAnchors || [],
       outfieldLightAnchors: groups.infield?.userData.outfieldLightAnchors || [],
+      onLightShowEnded: () => {
+        if (state.anomalyId === 'light_show_phase1' && lightShowFans.visible) {
+          clearAnomalies();
+        }
+      },
     }
   );
   scene.add(lightShowFans);
