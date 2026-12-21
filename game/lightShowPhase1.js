@@ -283,32 +283,76 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;
 
-    // Symmetric canopy emissiveMap wave from both wings (bay 1 & 27) inward toward Home Plate (bay 14)
+    // 3-stage light show cycle (13s total):
+    // A (0-7s): slow breathing wave; B (7-11s): fast alternating chase; C (11-13s): full-bright climax -> smooth fade
+    const cycleT = nowSec % 13.0;
     const tmpCol = new THREE.Color();
-    for (let k = 0; k < canopyBayMats.length; k++) {
-      const entry = canopyBayMats[k];
-      const distFromCenter = Math.abs(entry.bayIdx - 14);
-      const waveVal = Math.sin(nowSec * 4.2 + distFromCenter * 0.52);
-      const pulse = 0.5 + 0.5 * waveVal;
-      const isWhiteBeat = Math.sin(nowSec * 2.1 + distFromCenter * 0.25) > 0.45;
-      const col = isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan);
-      entry.mat.emissive.copy(col);
-      entry.mat.emissiveIntensity = 0.22 + pulse * 1.45;
-      if (fixtureBarMesh && k < canopySpotAnchors.length) {
-        tmpCol.copy(col).multiplyScalar(0.45 + pulse * 0.55);
-        fixtureBarMesh.setColorAt(k, tmpCol);
+    let ribCol = fubonBlue;
+    let ribInt = 0.35;
+
+    if (cycleT < 7.0) {
+      // Phase A: Slow smooth breathing wave from wings toward Home Plate
+      for (let k = 0; k < canopyBayMats.length; k++) {
+        const entry = canopyBayMats[k];
+        const distFromCenter = Math.abs(entry.bayIdx - 14);
+        const wave = 0.5 + 0.5 * Math.sin(cycleT * 2.2 - distFromCenter * 0.48);
+        const isWhite = Math.sin(cycleT * 1.1 - distFromCenter * 0.24) > 0.35;
+        const col = isWhite ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan);
+        entry.mat.emissive.copy(col);
+        entry.mat.emissiveIntensity = 0.16 + wave * 1.15;
+        if (fixtureBarMesh && k < canopySpotAnchors.length) {
+          tmpCol.copy(col).multiplyScalar(0.4 + wave * 0.6);
+          fixtureBarMesh.setColorAt(k, tmpCol);
+        }
       }
+      const ribWave = 0.5 + 0.5 * Math.sin(cycleT * 2.2);
+      ribCol = ribWave > 0.65 ? brightWhite : fubonBlue;
+      ribInt = 0.25 + ribWave * 0.65;
+    } else if (cycleT < 11.0) {
+      // Phase B: Fast crisp alternating two-color pulse (every bay alternates blue & white)
+      const bTime = cycleT - 7.0;
+      const beatVal = bTime * 4.5;
+      const step = Math.floor(beatVal);
+      const sharpOn = (beatVal % 1) < 0.65 ? 1.0 : 0.25;
+      for (let k = 0; k < canopyBayMats.length; k++) {
+        const entry = canopyBayMats[k];
+        const isWhite = (entry.bayIdx + step) % 2 === 0;
+        const col = isWhite ? brightWhite : fubonBlue;
+        entry.mat.emissive.copy(col);
+        entry.mat.emissiveIntensity = isWhite ? 0.35 + sharpOn * 1.35 : 0.25 + (1 - sharpOn * 0.5) * 0.95;
+        if (fixtureBarMesh && k < canopySpotAnchors.length) {
+          tmpCol.copy(col).multiplyScalar(0.45 + sharpOn * 0.55);
+          fixtureBarMesh.setColorAt(k, tmpCol);
+        }
+      }
+      ribCol = step % 2 === 0 ? brightWhite : fubonCyan;
+      ribInt = 0.35 + sharpOn * 0.75;
+    } else {
+      // Phase C: Full-bright climax hold (1.2s) then smooth fade-down (0.8s) into Phase A
+      const cTime = cycleT - 11.0;
+      const fade = cTime < 1.2 ? 1.0 : Math.max(0, 1 - (cTime - 1.2) / 0.8);
+      const smoothFade = fade * fade * (3 - 2 * fade);
+      for (let k = 0; k < canopyBayMats.length; k++) {
+        const entry = canopyBayMats[k];
+        const col = entry.bayIdx % 2 === 0 ? brightWhite : fubonCyan;
+        entry.mat.emissive.copy(col);
+        entry.mat.emissiveIntensity = 0.18 + smoothFade * 1.65;
+        if (fixtureBarMesh && k < canopySpotAnchors.length) {
+          tmpCol.copy(col).multiplyScalar(0.35 + smoothFade * 0.65);
+          fixtureBarMesh.setColorAt(k, tmpCol);
+        }
+      }
+      ribCol = brightWhite;
+      ribInt = 0.25 + smoothFade * 0.9;
     }
+
     if (fixtureBarMesh && fixtureBarMesh.instanceColor) {
       fixtureBarMesh.instanceColor.needsUpdate = true;
     }
 
-    // 3F LED Ribbon Fascia subtle Fubon blue / white pulse
     if (ledRibbonMat) {
-      const ribPulse = 0.5 + 0.5 * Math.sin(nowSec * 4.2);
-      const ribWhite = Math.sin(nowSec * 2.1) > 0.35;
-      ledRibbonMat.emissive.copy(ribWhite ? brightWhite : fubonBlue);
-      ledRibbonMat.emissiveIntensity = 0.22 + ribPulse * 0.65;
+      ledRibbonMat.emissive.copy(ribCol);
+      ledRibbonMat.emissiveIntensity = ribInt;
     }
 
     // Slow sweeping ground spotlight glow patches on the infield grass
