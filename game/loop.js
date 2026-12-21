@@ -71,6 +71,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }
   }
 
+  const fpsMonitorEl = document.getElementById('fpsMonitor');
+  let fpsFrameCount = 0;
+  let fpsLastMs = performance.now();
+
   const anomalyGroup = new THREE.Group();
   scene.add(anomalyGroup);
 
@@ -780,6 +784,15 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       startIntro();
     },
     update(dt, nowSec) {
+      fpsFrameCount += 1;
+      const fpsNowMs = performance.now();
+      if (fpsNowMs - fpsLastMs >= 500) {
+        const fpsVal = Math.round((fpsFrameCount * 1000) / (fpsNowMs - fpsLastMs));
+        if (fpsMonitorEl) fpsMonitorEl.textContent = `FPS: ${fpsVal}`;
+        fpsFrameCount = 0;
+        fpsLastMs = fpsNowMs;
+      }
+
       const pos = player.getPosition();
       nightAmbience.updateSpatial(pos, player.getYaw());
 
