@@ -51,7 +51,7 @@ function recordEncounteredAnomaly(id) {
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
  */
-export function createGameLoop({ scene, player, materials, groups, ui }) {
+export function createGameLoop({ scene, player, materials, groups, ui, isMobile = false }) {
   const nightAmbience = createNightAmbience();
   const state = {
     phase: 'intro_walk', // 'intro_walk' | 'intro_panel' | 'intro_ding' | 'playing'
@@ -403,6 +403,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     groups,
     origEnvIntensity: scene.environmentIntensity,
     pillarPairs: PILLAR_PAIRS,
+    isMobile,
+    setAmbienceMuted: (muted) => nightAmbience.setAmbienceMuted(muted),
   });
 
   function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
@@ -849,6 +851,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   startIntro();
 
   return {
+    readyPromise: extraAnomalies.preloadPromise,
     getDebugState() {
       return {
         inning: state.inning,

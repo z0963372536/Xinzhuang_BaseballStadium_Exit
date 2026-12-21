@@ -45,7 +45,7 @@ async function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.35 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.58;
+  renderer.toneMappingExposure = isMobile ? 0.72 : 0.58;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
@@ -102,7 +102,7 @@ async function init() {
   updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, 0.09);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.16 : 0.09);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0x384b6b, 0.12);
@@ -258,6 +258,7 @@ async function init() {
     scene,
     player,
     materials,
+    isMobile,
     groups: {
       concourse: concourseGroup,
       pillars: pillarsGroup,
@@ -289,6 +290,10 @@ async function init() {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  setProgress(0.97, '載入異常事件 3D 模型中 (Loading...)');
+  if (gameLoop.readyPromise) {
+    await gameLoop.readyPromise;
+  }
   setProgress(1, '完成');
   setTimeout(() => {
     loaderEl.classList.add('hidden');

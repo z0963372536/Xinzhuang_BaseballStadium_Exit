@@ -28,6 +28,7 @@ export function createNightAmbience() {
 
   let started = false;
   let loading = false;
+  let ambienceMuted = false;
   const buffers = {
     ambience: null,
     scooter: null,
@@ -410,7 +411,8 @@ export function createNightAmbience() {
       targetAmbGain = 0.34;
       targetAmbFreq = 7500;
     }
-    ambienceGain?.gain.setTargetAtTime(targetAmbGain, now, 0.35);
+    if (ambienceMuted) targetAmbGain = 0.0001;
+    ambienceGain?.gain.setTargetAtTime(targetAmbGain, now, 0.25);
     ambienceFilter?.frequency.setTargetAtTime(targetAmbFreq, now, 0.35);
 
     // 2. Hexing St. traffic occlusion (outside stadium concrete wall):
@@ -441,6 +443,13 @@ export function createNightAmbience() {
 
   return {
     start,
+    setAmbienceMuted(muted) {
+      ambienceMuted = !!muted;
+      if (ctx && ambienceGain) {
+        const now = ctx.currentTime;
+        ambienceGain.gain.setTargetAtTime(ambienceMuted ? 0.0001 : 0.28, now, 0.2);
+      }
+    },
     updateSpatial,
     playElevatorDing,
     playElevatorDoor,

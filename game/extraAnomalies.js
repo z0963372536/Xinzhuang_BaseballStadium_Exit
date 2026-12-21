@@ -12,9 +12,18 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  * - outfield_sitting_person
  * - sweeping_worker
  */
-export function createExtraAnomalies({ scene, materials, groups, origEnvIntensity, pillarPairs = [] }) {
+export function createExtraAnomalies({
+  scene,
+  materials,
+  groups,
+  origEnvIntensity,
+  pillarPairs = [],
+  isMobile = false,
+  setAmbienceMuted = null,
+}) {
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
+  const preloadPromises = [];
 
   // 1. extra_trash_can: clone existing trashCanProto into an even-section pillar slot
   let extraTrashCanMesh = null;
@@ -38,56 +47,61 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     extraTrashCanMesh.visible = true;
   }
 
-  // 2. service_desk_figure: dapper_waiter_in_uniform_ccby_restore50 in Fubon navy (#1A3461) + white accents, vanishes on approach or >0.5s gaze
+  // 2. service_desk_figure: dapper_waiter_in_uniform_ccby_restore50 in Fubon navy (#1A3461) + white accents, vanishes on approach
   let serviceDeskFigure = null;
-  new GLTFLoader().load(
-    './assets/dapper_waiter_in_uniform_ccby_restore50.glb',
-    (gltf) => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3();
-      root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          obj.castShadow = false;
-          obj.receiveShadow = false;
-          box.expandByObject(obj);
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          const recolored = mats.map((m) => {
-            if (!m) return m;
-            const c = m.clone();
-            const n = `${obj.name || ''} ${c.name || ''}`.toLowerCase();
-            if (n.includes('skin') || n.includes('face') || n.includes('head') || n.includes('hand') || n.includes('hair')) {
-              return c;
+  preloadPromises.push(
+    new Promise((resolve) => {
+      new GLTFLoader().load(
+        './assets/dapper_waiter_in_uniform_ccby_restore50.glb',
+        (gltf) => {
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          root.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              box.expandByObject(obj);
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const recolored = mats.map((m) => {
+                if (!m) return m;
+                const c = m.clone();
+                const n = `${obj.name || ''} ${c.name || ''}`.toLowerCase();
+                if (n.includes('skin') || n.includes('face') || n.includes('head') || n.includes('hand') || n.includes('hair')) {
+                  return c;
+                }
+                const lum = c.color ? (c.color.r * 0.3 + c.color.g * 0.59 + c.color.b * 0.11) : 0.2;
+                if (n.includes('shirt') || n.includes('collar') || n.includes('cuff') || n.includes('white') || lum > 0.62) {
+                  c.color.setHex(0xf1f5f9);
+                } else {
+                  c.color.setHex(0x1a3461);
+                }
+                return c;
+              });
+              obj.material = Array.isArray(obj.material) ? recolored : recolored[0];
             }
-            const lum = c.color ? (c.color.r * 0.3 + c.color.g * 0.59 + c.color.b * 0.11) : 0.2;
-            if (n.includes('shirt') || n.includes('collar') || n.includes('cuff') || n.includes('white') || lum > 0.62) {
-              c.color.setHex(0xf1f5f9);
-            } else {
-              c.color.setHex(0x1a3461);
-            }
-            return c;
           });
-          obj.material = Array.isArray(obj.material) ? recolored : recolored[0];
-        }
-      });
-      if (box.isEmpty()) box.setFromObject(root);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const scale = size.y > 0.001 ? 1.82 / size.y : 1;
+          if (box.isEmpty()) box.setFromObject(root);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const scale = size.y > 0.001 ? 1.82 / size.y : 1;
 
-      const wrapper = new THREE.Group();
-      root.scale.multiplyScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      wrapper.add(root);
-      wrapper.visible = false;
-      rootGroup.add(wrapper);
-      serviceDeskFigure = wrapper;
-    },
-    undefined,
-    () => {}
+          const wrapper = new THREE.Group();
+          root.scale.multiplyScalar(scale);
+          root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          wrapper.add(root);
+          wrapper.visible = false;
+          rootGroup.add(wrapper);
+          serviceDeskFigure = wrapper;
+          resolve();
+        },
+        undefined,
+        () => resolve()
+      );
+    })
   );
 
   const deskFrontLight = new THREE.PointLight(0xe2e8f0, 0, 9, 1.6);
@@ -95,7 +109,6 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   rootGroup.add(deskFrontLight);
   let deskActive = false;
   let deskVanished = false;
-  let deskGazeTimer = 0;
   let deskAnchor = null;
 
   function activateServiceDeskFigure() {
@@ -103,7 +116,6 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     if (!serviceDeskFigure || !deskAnchor) return;
     deskActive = true;
     deskVanished = false;
-    deskGazeTimer = 0;
     serviceDeskFigure.position.set(deskAnchor.x, 0, deskAnchor.z);
     serviceDeskFigure.lookAt(deskAnchor.lookX, 0, deskAnchor.lookZ);
     serviceDeskFigure.visible = true;
@@ -133,22 +145,23 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   const towerBeamGeo = new THREE.ConeGeometry(8.5, 118, 12, 1, true);
   towerBeamGeo.translate(0, -59, 0);
   towerBeamGeo.rotateX(-Math.PI / 2);
-  const towerBeamMesh = new THREE.Mesh(
-    towerBeamGeo,
-    new THREE.MeshBasicMaterial({
-      map: towerBeamTex,
-      color: 0xe0f2fe,
-      transparent: true,
-      opacity: 0.22,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  towerBeamMesh.castShadow = false;
-  towerBeamMesh.receiveShadow = false;
-  towerBeamMesh.visible = false;
-  rootGroup.add(towerBeamMesh);
+  const towerBeamMat = new THREE.MeshBasicMaterial({
+    map: towerBeamTex,
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const towerBeamMeshes = [0, 1].map(() => {
+    const m = new THREE.Mesh(towerBeamGeo, towerBeamMat);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.visible = false;
+    rootGroup.add(m);
+    return m;
+  });
 
   const spotCanvas = document.createElement('canvas');
   spotCanvas.width = 64;
@@ -163,37 +176,49 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   const towerSpotTex = new THREE.CanvasTexture(spotCanvas);
   towerSpotTex.colorSpace = THREE.SRGBColorSpace;
 
-  const towerSpotMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(28, 28),
-    new THREE.MeshBasicMaterial({
-      map: towerSpotTex,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    })
-  );
-  towerSpotMesh.rotation.x = -Math.PI / 2;
-  towerSpotMesh.castShadow = false;
-  towerSpotMesh.receiveShadow = false;
-  towerSpotMesh.visible = false;
-  rootGroup.add(towerSpotMesh);
+  const towerSpotMat = new THREE.MeshBasicMaterial({
+    map: towerSpotTex,
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const towerSpotMeshes = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), towerSpotMat);
+    m.rotation.x = -Math.PI / 2;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.visible = false;
+    rootGroup.add(m);
+    return m;
+  });
 
-  let activeTowerEntry = null;
+  let activeTowerEntries = [];
   function activateOutfieldTower() {
     const towers = groups.infield?.userData.outfieldLightTowers || [];
     if (towers.length === 0) return;
-    activeTowerEntry = towers[Math.floor(Math.random() * towers.length)];
-    activeTowerEntry.bulbs.material = litTowerMat;
-    const targetX = activeTowerEntry.x < 0 ? -10 : 10;
-    const targetZ = -96;
-    towerBeamMesh.position.set(activeTowerEntry.x, activeTowerEntry.y, activeTowerEntry.z);
-    towerBeamMesh.lookAt(targetX, -6.4, targetZ);
-    towerBeamMesh.visible = true;
-    towerSpotMesh.position.set(targetX, -6.34, targetZ);
-    towerSpotMesh.visible = true;
+    // On mobile, light BOTH towers immediately at round start; on desktop, pick 1
+    activeTowerEntries = isMobile
+      ? towers.slice(0, 2)
+      : [towers[Math.floor(Math.random() * towers.length)]];
+    activeTowerEntries.forEach((entry, idx) => {
+      entry.bulbs.material = litTowerMat;
+      const targetX = entry.x < 0 ? -10 : 10;
+      const targetZ = -96;
+      const bm = towerBeamMeshes[idx];
+      const sp = towerSpotMeshes[idx];
+      if (bm) {
+        bm.position.set(entry.x, entry.y, entry.z);
+        bm.lookAt(targetX, -6.4, targetZ);
+        bm.visible = true;
+      }
+      if (sp) {
+        sp.position.set(targetX, -6.34, targetZ);
+        sp.visible = true;
+      }
+    });
   }
 
   // 4. floor_pattern_blue: preserve tartan plaid, grout & green/dark tiles; replace only cream/white/yellow tiles with blue
@@ -309,6 +334,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     thunderActive = true;
     nextLightningTimer = 2.5 + Math.random() * 3.5;
     lightningFlashTimer = 0;
+    setAmbienceMuted?.(true);
     if (scene.userData.skyDome) scene.userData.skyDome.visible = false;
     stormDomeMat.color.setHex(0x556278);
     stormDome.visible = true;
@@ -467,44 +493,75 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   phoneLight.position.set(0, 0.92, 0.42);
   sitGroup.add(phoneLight);
 
-  new GLTFLoader().load(
-    './assets/baseball_sit_ccby_SlimWolf6270.glb',
-    (gltf) => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3();
-      root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          obj.castShadow = false;
-          obj.receiveShadow = false;
-          box.expandByObject(obj);
-        }
-      });
-      if (box.isEmpty()) box.setFromObject(root);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const scale = size.y > 0.001 ? 1.15 / size.y : 1;
-      root.scale.multiplyScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      sitGroup.add(root);
-    },
-    undefined,
-    () => {}
+  preloadPromises.push(
+    new Promise((resolve) => {
+      new GLTFLoader().load(
+        './assets/baseball_sit_ccby_SlimWolf6270.glb',
+        (gltf) => {
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          root.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              box.expandByObject(obj);
+            }
+          });
+          if (box.isEmpty()) box.setFromObject(root);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const scale = size.y > 0.001 ? 1.15 / size.y : 1;
+          root.scale.multiplyScalar(scale);
+          root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          sitGroup.add(root);
+          resolve();
+        },
+        undefined,
+        () => resolve()
+      );
+    })
   );
 
+  function getFrontRowSeatForBay(bayIdx) {
+    const p0 = pillarPairs[bayIdx];
+    const p1 = pillarPairs[bayIdx + 1];
+    if (!p0 || !p1) return null;
+    const midX = (p0.inner.x + p1.inner.x) * 0.5;
+    const midZ = (p0.inner.z + p1.inner.z) * 0.5;
+    const inNx = -(p0.outNormal.x + p1.outNormal.x) * 0.5;
+    const inNz = -(p0.outNormal.z + p1.outNormal.z) * 0.5;
+    const nLen = Math.hypot(inNx, inNz) || 1;
+    return {
+      x: midX + (inNx / nLen) * 0.72,
+      y: -0.1,
+      z: midZ + (inNz / nLen) * 0.72,
+    };
+  }
+
   function activateOutfieldSittingPerson() {
-    const outAnchors = groups.infield?.userData.outfieldLightAnchors || [];
-    let best = { x: -24.5, y: -0.5, z: -158.0 };
-    let bestDist = Infinity;
-    for (const a of outAnchors) {
-      if (a.x < -12 && a.x > -34 && a.y > -1.2 && a.y < 0.2) {
-        const d = Math.hypot(a.x - -23, a.y - -0.5);
-        if (d < bestDist) {
-          bestDist = d;
-          best = a;
+    let best = null;
+    if (isMobile) {
+      // Mobile: place in A11 (bay 0) or B11 (bay 28) front row so it's clearly visible from the concourse
+      const mobileChoices = [getFrontRowSeatForBay(0), getFrontRowSeatForBay(28)].filter(Boolean);
+      if (mobileChoices.length > 0) {
+        best = mobileChoices[Math.floor(Math.random() * mobileChoices.length)];
+      }
+    }
+    if (!best) {
+      const outAnchors = groups.infield?.userData.outfieldLightAnchors || [];
+      best = { x: -24.5, y: -0.5, z: -158.0 };
+      let bestDist = Infinity;
+      for (const a of outAnchors) {
+        if (a.x < -12 && a.x > -34 && a.y > -1.2 && a.y < 0.2) {
+          const d = Math.hypot(a.x - -23, a.y - -0.5);
+          if (d < bestDist) {
+            bestDist = d;
+            best = a;
+          }
         }
       }
     }
@@ -545,32 +602,37 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   workerShadowMesh.receiveShadow = false;
   workerGroup.add(workerShadowMesh);
 
-  new GLTFLoader().load(
-    './assets/city_services_worker_sweeping_ccby_restore50.glb',
-    (gltf) => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3();
-      root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.frustumCulled = false;
-          obj.castShadow = false;
-          obj.receiveShadow = false;
-          box.expandByObject(obj);
-        }
-      });
-      if (box.isEmpty()) box.setFromObject(root);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const scale = size.y > 0.001 ? 1.78 / size.y : 1;
-      root.scale.multiplyScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      workerGroup.add(root);
-    },
-    undefined,
-    () => {}
+  preloadPromises.push(
+    new Promise((resolve) => {
+      new GLTFLoader().load(
+        './assets/city_services_worker_sweeping_ccby_restore50.glb',
+        (gltf) => {
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3();
+          root.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              box.expandByObject(obj);
+            }
+          });
+          if (box.isEmpty()) box.setFromObject(root);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const scale = size.y > 0.001 ? 1.78 / size.y : 1;
+          root.scale.multiplyScalar(scale);
+          root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          workerGroup.add(root);
+          resolve();
+        },
+        undefined,
+        () => resolve()
+      );
+    })
   );
 
   let workerActive = false;
@@ -650,7 +712,6 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     if (extraTrashCanMesh) extraTrashCanMesh.visible = false;
     deskActive = false;
     deskVanished = false;
-    deskGazeTimer = 0;
     deskFrontLight.intensity = 0;
     if (serviceDeskFigure) serviceDeskFigure.visible = false;
     const signMats = groups.booths?.userData.infoSignMats;
@@ -662,12 +723,12 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     workerGroup.visible = false;
     workerLight.intensity = 0;
 
-    if (activeTowerEntry) {
-      activeTowerEntry.bulbs.material = activeTowerEntry.origMat;
-      activeTowerEntry = null;
+    for (const entry of activeTowerEntries) {
+      entry.bulbs.material = entry.origMat;
     }
-    towerBeamMesh.visible = false;
-    towerSpotMesh.visible = false;
+    activeTowerEntries = [];
+    for (const bm of towerBeamMeshes) bm.visible = false;
+    for (const sp of towerSpotMeshes) sp.visible = false;
 
     if (materials.floorMat.map !== origFloorMap) {
       materials.floorMat.map = origFloorMap;
@@ -675,6 +736,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     }
 
     thunderPending = false;
+    setAmbienceMuted?.(false);
     if (thunderActive) {
       thunderActive = false;
       stormDome.visible = false;
@@ -701,20 +763,13 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     fireCracklingAudio.currentTime = 0;
   }
 
-  function update(dt, nowSec, playerPos, playerYaw = 0) {
+  function update(dt, nowSec, playerPos) {
     if (deskActive && !deskVanished && serviceDeskFigure && deskAnchor) {
       const dx = deskAnchor.x - playerPos.x;
       const dz = deskAnchor.z - playerPos.z;
-      const dist = Math.hypot(dx, dz) || 1;
-      const fwdX = -Math.sin(playerYaw);
-      const fwdZ = -Math.cos(playerYaw);
-      const dot = (fwdX * dx + fwdZ * dz) / dist;
-      if (dist < 22 && dot > 0.92) {
-        deskGazeTimer += dt;
-      } else {
-        deskGazeTimer = Math.max(0, deskGazeTimer - dt * 0.5);
-      }
-      if (dist < 6.0 || deskGazeTimer > 0.5) {
+      const dist = Math.hypot(dx, dz);
+      // Vanish ONLY when player actually walks close to the service desk
+      if (dist < 4.8) {
         deskVanished = true;
         serviceDeskFigure.visible = false;
         deskFrontLight.intensity = 0;
@@ -734,8 +789,13 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
       }
     }
 
-    if (thunderPending && (playerPos.z < -13.5 || Math.abs(playerPos.x) > 3.0)) {
-      startThunderstormNow();
+    if (thunderPending) {
+      const triggerStorm = isMobile
+        ? pillarPairs[10] && pillarPairs[19] && playerPos.z < Math.min(pillarPairs[10].inner.z, pillarPairs[19].inner.z)
+        : playerPos.z < -13.5 || Math.abs(playerPos.x) > 3.0;
+      if (triggerStorm) {
+        startThunderstormNow();
+      }
     }
 
     if (thunderActive) {
@@ -826,6 +886,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   }
 
   return {
+    preloadPromise: Promise.all(preloadPromises),
     activateExtraTrashCan,
     activateServiceDeskFigure,
     activateOutfieldTower,
