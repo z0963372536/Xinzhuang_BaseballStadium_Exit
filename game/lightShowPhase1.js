@@ -500,7 +500,11 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const sbCtx = sbCanvas.getContext('2d');
   const sbTex = new THREE.CanvasTexture(sbCanvas);
   sbTex.colorSpace = THREE.SRGBColorSpace;
-  const sbAnimMat = new THREE.MeshBasicMaterial({ map: sbTex });
+  const sbAnimMat = new THREE.MeshBasicMaterial({
+    map: sbTex,
+    toneMapped: false,
+    fog: false,
+  });
   let lastSbDraw = -1;
 
   function drawRightScoreboard(nowSec, _cycleT) {
@@ -509,11 +513,11 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     const sbT = nowSec % 9.0;
 
     if (sbT < 2.5) {
-      // Stage 1 (0.0..2.5s): Deep royal blue + top/bottom scrolling cyan-blue "TSENG JYUN-YUE" + giant sharp white "60" in front
+      // Stage 1 (0.0..2.5s): Rich royal blue + top/bottom scrolling cyan-blue "TSENG JYUN-YUE" + giant sharp white "60" in front
       const bg = sbCtx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0.0, '#041234');
-      bg.addColorStop(0.5, '#0a2f7a');
-      bg.addColorStop(1.0, '#041234');
+      bg.addColorStop(0.0, '#072268');
+      bg.addColorStop(0.5, '#1249b8');
+      bg.addColorStop(1.0, '#072268');
       sbCtx.fillStyle = bg;
       sbCtx.fillRect(0, 0, W, H);
 
@@ -543,9 +547,9 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       // Stage 2 (2.5..4.5s): Electric blue gradient + "CLOSER" slamming from scale 2.8 -> 1.0
       const t2 = sbT - 2.5;
       const bg = sbCtx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0.0, '#051e54');
-      bg.addColorStop(0.5, '#0b4dc2');
-      bg.addColorStop(1.0, '#0284c7');
+      bg.addColorStop(0.0, '#0a2c82');
+      bg.addColorStop(0.5, '#1565e0');
+      bg.addColorStop(1.0, '#0ea5e9');
       sbCtx.fillStyle = bg;
       sbCtx.fillRect(0, 0, W, H);
 
@@ -632,59 +636,44 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       sbCtx.fillText('60', W * 0.5, H * 0.53);
       sbCtx.restore();
     } else {
-      // Stage 4 (6.5..9.0s): "FIGHT FOR ALL" with sine-wave undulation & outward ripple echoes -> smooth flash/fade
+      // Stage 4 (6.5..9.0s): "FIGHT FOR ALL" with 3 concentric outward strokeText() ripples
       const t4 = sbT - 6.5;
       const bg = sbCtx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0.0, '#041234');
-      bg.addColorStop(0.5, '#0b3d91');
-      bg.addColorStop(1.0, '#0284c7');
+      bg.addColorStop(0.0, '#08256e');
+      bg.addColorStop(0.5, '#1357c9');
+      bg.addColorStop(1.0, '#0ea5e9');
       sbCtx.fillStyle = bg;
       sbCtx.fillRect(0, 0, W, H);
 
-      // Sine-wave sound/water ribbons across lower half
-      for (let wIdx = 0; wIdx < 2; wIdx++) {
-        sbCtx.save();
-        sbCtx.beginPath();
-        const baseY = 178 + wIdx * 24;
-        for (let x = 0; x <= W; x += 16) {
-          const y = baseY + Math.sin(x * 0.032 - t4 * 7.5 + wIdx * 1.6) * 11;
-          if (x === 0) sbCtx.moveTo(x, y);
-          else sbCtx.lineTo(x, y);
-        }
-        sbCtx.strokeStyle = wIdx === 0 ? 'rgba(56, 189, 248, 0.65)' : 'rgba(186, 230, 253, 0.45)';
-        sbCtx.lineWidth = 4;
-        sbCtx.stroke();
-        sbCtx.restore();
-      }
-
-      // 2 outward expanding translucent text ripples
-      for (let r = 0; r < 2; r++) {
-        const rp = (t4 * 0.85 + r * 0.5) % 1.0;
-        const rScale = 1.0 + rp * 0.42;
-        const rAlpha = (1 - rp) * 0.42;
+      // 3 concentric expanding strokeText() ripples (scale 1.0 -> 1.45, alpha 0.8 -> 0)
+      const rippleColors = ['#38bdf8', '#7dd3fc', '#0ea5e9'];
+      for (let r = 0; r < 3; r++) {
+        const rp = (t4 * 0.9 + r / 3) % 1.0;
+        const rScale = 1.0 + rp * 0.45;
+        const rAlpha = (1.0 - rp) * 0.8;
         sbCtx.save();
         sbCtx.globalAlpha = rAlpha;
-        sbCtx.translate(W * 0.5, H * 0.46);
+        sbCtx.translate(W * 0.5, H * 0.5);
         sbCtx.scale(rScale, rScale);
         sbCtx.textAlign = 'center';
         sbCtx.textBaseline = 'middle';
         sbCtx.font = 'italic 900 58px "Noto Sans TC", Arial, sans-serif';
-        sbCtx.strokeStyle = '#7dd3fc';
+        sbCtx.strokeStyle = rippleColors[r];
         sbCtx.lineWidth = 3;
         sbCtx.strokeText('FIGHT FOR ALL', 0, 0);
         sbCtx.restore();
       }
 
-      // Crisp foreground "FIGHT FOR ALL"
+      // Crisp unscaled solid pure-white foreground "FIGHT FOR ALL"
       sbCtx.save();
-      sbCtx.translate(W * 0.5, H * 0.46);
+      sbCtx.translate(W * 0.5, H * 0.5);
       sbCtx.textAlign = 'center';
       sbCtx.textBaseline = 'middle';
       sbCtx.font = 'italic 900 58px "Noto Sans TC", Arial, sans-serif';
-      sbCtx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+      sbCtx.shadowColor = 'rgba(56, 189, 248, 0.95)';
       sbCtx.shadowBlur = 12;
       sbCtx.lineWidth = 5;
-      sbCtx.strokeStyle = '#041234';
+      sbCtx.strokeStyle = '#061a4a';
       sbCtx.strokeText('FIGHT FOR ALL', 0, 0);
       sbCtx.fillStyle = '#ffffff';
       sbCtx.fillText('FIGHT FOR ALL', 0, 0);
