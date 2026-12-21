@@ -96,13 +96,20 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
     torsoMesh.setColorAt(i, bodyCol);
     headMesh.setColorAt(i, bodyCol);
 
-    // Place cheering light point slightly in front of the fan's raised hand
-    const lx = anchor.x + Math.sin(rotY) * 0.24 + Math.cos(rotY) * 0.14;
-    const lz = anchor.z + Math.cos(rotY) * 0.24 - Math.sin(rotY) * 0.14;
-    const lBaseY = baseY + 0.68 * hScale;
-    ptPositions[i * 3] = lx;
-    ptPositions[i * 3 + 1] = lBaseY;
-    ptPositions[i * 3 + 2] = lz;
+    // Shoulder/upper-chest pivot slightly forward toward the field for rainbow-arc waving
+    const fwdX = Math.sin(rotY);
+    const fwdZ = Math.cos(rotY);
+    const rightX = Math.cos(rotY);
+    const rightZ = -Math.sin(rotY);
+    const shoulderX = anchor.x + fwdX * 0.22;
+    const shoulderZ = anchor.z + fwdZ * 0.22;
+    const shoulderY = baseY + 0.56 * hScale;
+    const speed = 2.6 + Math.random() * 0.9;
+    const armLength = 0.38 + Math.random() * 0.16;
+
+    ptPositions[i * 3] = shoulderX;
+    ptPositions[i * 3 + 1] = shoulderY + armLength;
+    ptPositions[i * 3 + 2] = shoulderZ;
 
     const lCol = lightPalette[Math.floor(Math.random() * lightPalette.length)];
     ptColors[i * 3] = lCol.r;
@@ -115,7 +122,13 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
       z: anchor.z,
       rotY,
       hScale,
-      lBaseY,
+      shoulderX,
+      shoulderY,
+      shoulderZ,
+      rightX,
+      rightZ,
+      speed,
+      armLength,
       phase,
       r: lCol.r,
       g: lCol.g,
@@ -147,10 +160,11 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
   cheerPoints.frustumCulled = false;
   group.add(cheerPoints);
 
+  const maxAngle = 0.88; // ~50 deg each side -> rainbow wiper arc
   group.userData.updateFans = (nowSec) => {
     for (let i = 0; i < count; i++) {
       const f = fans[i];
-      const bob = Math.sin(nowSec * 4.2 + f.phase) * 0.075;
+      const bob = Math.sin(nowSec * 3.0 + f.phase) * 0.022;
       const y = f.baseY + bob;
 
       dummy.position.set(f.x, y, f.z);
@@ -164,9 +178,15 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
       dummy.updateMatrix();
       headMesh.setMatrixAt(i, dummy.matrix);
 
-      // Hand cheering point bobs slightly higher & twinkles in intensity
-      ptPositions[i * 3 + 1] = f.lBaseY + bob * 1.4;
-      const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowSec * 6.5 + f.phase * 2.3));
+      // Shoulder-pivot rainbow arc: theta = sin(t * speed + phase) * maxAngle
+      const theta = Math.sin(nowSec * f.speed + f.phase) * maxAngle;
+      const arcX = Math.sin(theta) * f.armLength;
+      const arcY = Math.cos(theta) * f.armLength;
+      ptPositions[i * 3] = f.shoulderX + f.rightX * arcX;
+      ptPositions[i * 3 + 1] = f.shoulderY + bob + arcY;
+      ptPositions[i * 3 + 2] = f.shoulderZ + f.rightZ * arcX;
+
+      const twinkle = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(nowSec * 5.8 + f.phase * 2.3));
       ptColors[i * 3] = f.r * twinkle;
       ptColors[i * 3 + 1] = f.g * twinkle;
       ptColors[i * 3 + 2] = f.b * twinkle;
