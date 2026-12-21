@@ -85,7 +85,7 @@ async function init() {
     0.1,
     420
   );
-  let portraitTargetHFov = 78;
+  let portraitTargetHFov = 60;
   function updateCameraFov() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.aspect = aspect;

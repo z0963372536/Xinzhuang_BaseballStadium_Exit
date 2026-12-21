@@ -149,9 +149,9 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
       <input id="dbgMarqueeScale" type="range" min="0.45" max="1.20" step="0.02" value="0.72" style="padding:0;" />
       <div class="dbg-row" style="align-items:center;">
         <label class="dbg-label" for="dbgPortraitFov">手機直式水平 FOV</label>
-        <span class="dbg-val" id="dbgPortraitFovVal">78°</span>
+        <span class="dbg-val" id="dbgPortraitFovVal">60°</span>
       </div>
-      <input id="dbgPortraitFov" type="range" min="55" max="100" step="1" value="78" style="padding:0;" />
+      <input id="dbgPortraitFov" type="range" min="55" max="100" step="1" value="60" style="padding:0;" />
     </div>
   `;
 
