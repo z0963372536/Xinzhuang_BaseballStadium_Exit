@@ -45,7 +45,7 @@ async function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isMobile ? 0.72 : 0.58;
+  renderer.toneMappingExposure = isMobile ? 0.86 : 0.58;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
@@ -102,10 +102,10 @@ async function init() {
   updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.16 : 0.09);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.26 : 0.09);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0x384b6b, 0.12);
+  const sunLight = new THREE.DirectionalLight(0x384b6b, isMobile ? 0.22 : 0.12);
   sunLight.position.set(28, 45, -35);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(isMobile ? 512 : 2048, isMobile ? 512 : 2048);

@@ -20,6 +20,7 @@ export function createExtraAnomalies({
   pillarPairs = [],
   isMobile = false,
   setAmbienceMuted = null,
+  registerAudioForUnlock = null,
 }) {
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
@@ -96,10 +97,14 @@ export function createExtraAnomalies({
           wrapper.visible = false;
           rootGroup.add(wrapper);
           serviceDeskFigure = wrapper;
+          console.info('[Preload] Loaded dapper_waiter_in_uniform_ccby_restore50.glb');
           resolve();
         },
         undefined,
-        () => resolve()
+        (err) => {
+          console.error('[Preload] Failed dapper_waiter_in_uniform_ccby_restore50.glb', err);
+          resolve();
+        }
       );
     })
   );
@@ -280,15 +285,20 @@ export function createExtraAnomalies({
   stormDome.visible = false;
   rootGroup.add(stormDome);
 
-  // Restrict rain strictly to open-air field (grass, dirt, outfield) outside covered concourse roofs
+  // Restrict rain strictly to open-air field; on mobile, limit to infield only to save GPU/CPU
   function sampleOpenFieldRainPos() {
+    if (isMobile) {
+      const rz = -34 - Math.random() * 48;
+      const rx = (Math.random() - 0.5) * 44;
+      return [rx, rz];
+    }
     const rz = -34 - Math.random() * 102;
     const halfW = rz < -80 ? 46 : 24;
     const rx = (Math.random() - 0.5) * 2 * halfW;
     return [rx, rz];
   }
 
-  const rainCount = 550;
+  const rainCount = isMobile ? 220 : 550;
   const rainLen = 1.45;
   const rainSlantX = -0.14;
   const rainPos = new Float32Array(rainCount * 6);
@@ -322,6 +332,7 @@ export function createExtraAnomalies({
   thunderAudio.loop = true;
   thunderAudio.preload = 'auto';
   thunderAudio.volume = 0.65;
+  registerAudioForUnlock?.(thunderAudio);
   let thunderPending = false;
   let thunderActive = false;
   let nextLightningTimer = 3.2;
@@ -518,10 +529,14 @@ export function createExtraAnomalies({
           root.scale.multiplyScalar(scale);
           root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
           sitGroup.add(root);
+          console.info('[Preload] Loaded baseball_sit_ccby_SlimWolf6270.glb');
           resolve();
         },
         undefined,
-        () => resolve()
+        (err) => {
+          console.error('[Preload] Failed baseball_sit_ccby_SlimWolf6270.glb', err);
+          resolve();
+        }
       );
     })
   );
@@ -627,10 +642,14 @@ export function createExtraAnomalies({
           root.scale.multiplyScalar(scale);
           root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
           workerGroup.add(root);
+          console.info('[Preload] Loaded city_services_worker_sweeping_ccby_restore50.glb');
           resolve();
         },
         undefined,
-        () => resolve()
+        (err) => {
+          console.error('[Preload] Failed city_services_worker_sweeping_ccby_restore50.glb', err);
+          resolve();
+        }
       );
     })
   );
@@ -673,11 +692,13 @@ export function createExtraAnomalies({
   fireRushAudio.loop = false;
   fireRushAudio.preload = 'auto';
   fireRushAudio.volume = 0.78;
+  registerAudioForUnlock?.(fireRushAudio);
 
   const fireCracklingAudio = new Audio('./assets/soundreality-fire-crackling-sound-499636.mp3');
   fireCracklingAudio.loop = true;
   fireCracklingAudio.preload = 'auto';
   fireCracklingAudio.volume = 0.65;
+  registerAudioForUnlock?.(fireCracklingAudio);
 
   let burnActiveRound = false;
   let burnTriggered = false;

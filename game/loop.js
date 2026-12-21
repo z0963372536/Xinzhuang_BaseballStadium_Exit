@@ -53,6 +53,39 @@ function recordEncounteredAnomaly(id) {
  */
 export function createGameLoop({ scene, player, materials, groups, ui, isMobile = false }) {
   const nightAmbience = createNightAmbience();
+
+  // Shared mobile Audio unlock registry (unlocks all anomaly Audio elements on first user gesture)
+  const unlockableAudios = [];
+  const unlockedAudios = new WeakSet();
+  function registerAudioForUnlock(audioEl) {
+    if (audioEl && !unlockableAudios.includes(audioEl)) {
+      unlockableAudios.push(audioEl);
+    }
+    return audioEl;
+  }
+  function unlockAllRegisteredAudios() {
+    for (const a of unlockableAudios) {
+      if (unlockedAudios.has(a)) continue;
+      const prevVol = a.volume;
+      a.muted = true;
+      a.play()
+        .then(() => {
+          a.pause();
+          a.currentTime = 0;
+          a.muted = false;
+          a.volume = prevVol;
+          unlockedAudios.add(a);
+        })
+        .catch(() => {
+          a.muted = false;
+          a.volume = prevVol;
+        });
+    }
+  }
+  window.addEventListener('pointerdown', unlockAllRegisteredAudios, { passive: true });
+  window.addEventListener('touchstart', unlockAllRegisteredAudios, { passive: true });
+  window.addEventListener('keydown', unlockAllRegisteredAudios, { passive: true });
+
   const state = {
     phase: 'intro_walk', // 'intro_walk' | 'intro_panel' | 'intro_ding' | 'playing'
     introStep: 0,
@@ -240,6 +273,33 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
   let coachDancerGroup = null;
   let coachDancerPending = false;
   let coachTargetX = 31.17;
+  let coachSpotMesh = null;
+  if (isMobile) {
+    const csCanvas = document.createElement('canvas');
+    csCanvas.width = 64;
+    csCanvas.height = 64;
+    const csCtx = csCanvas.getContext('2d');
+    const csGrad = csCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    csGrad.addColorStop(0.0, 'rgba(219, 234, 254, 0.72)');
+    csGrad.addColorStop(0.55, 'rgba(147, 197, 253, 0.28)');
+    csGrad.addColorStop(1.0, 'rgba(147, 197, 253, 0.0)');
+    csCtx.fillStyle = csGrad;
+    csCtx.fillRect(0, 0, 64, 64);
+    coachSpotMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.5, 5.5),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(csCanvas),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    coachSpotMesh.rotation.x = -Math.PI / 2;
+    coachSpotMesh.castShadow = false;
+    coachSpotMesh.receiveShadow = false;
+    coachSpotMesh.visible = false;
+    scene.add(coachSpotMesh);
+  }
   const shadowFigureMat = new THREE.MeshStandardMaterial({
     color: 0x050608,
     roughness: 0.92,
@@ -288,10 +348,24 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
   let nextBallCooldown = 0;
   let singleBallFlightT = 0;
   let fallBallTimer = null;
-  const fallBallAudio = new Audio('./assets/sound/voice/fallball.mp3');
+  const fallBallAudio = registerAudioForUnlock(new Audio('./assets/sound/voice/fallball.mp3'));
   fallBallAudio.loop = false;
   fallBallAudio.preload = 'auto';
   fallBallAudio.volume = 0.85;
+
+  const whatIsThatAudio1 = registerAudioForUnlock(new Audio('./assets/sound/voice/whatisthat.mp3'));
+  whatIsThatAudio1.loop = false;
+  whatIsThatAudio1.preload = 'auto';
+  whatIsThatAudio1.volume = 0.88;
+
+  const whatIsThatAudio2 = registerAudioForUnlock(new Audio('./assets/sound/voice/whatisthat2.mp3'));
+  whatIsThatAudio2.loop = false;
+  whatIsThatAudio2.preload = 'auto';
+  whatIsThatAudio2.volume = 0.88;
+
+  let consecutiveMissAnomalyId = null;
+  let consecutiveMissCount = 0;
+  let missedHintPlayedThisRound = false;
 
   function startSingleBallFlight() {
     if (fallBallTimer !== null) {
@@ -310,8 +384,6 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
       flyingBalls[0].targetZ = p.z;
     }
   }
-
-  fallBallAudio.addEventListener('ended', startSingleBallFlight);
 
   new GLTFLoader().load(
     './assets/baseball_ccby_hammaadakhtar.glb',
@@ -405,6 +477,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     pillarPairs: PILLAR_PAIRS,
     isMobile,
     setAmbienceMuted: (muted) => nightAmbience.setAmbienceMuted(muted),
+    registerAudioForUnlock,
   });
 
   function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
@@ -474,6 +547,8 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
       setTrashCanColliders(innerColliders);
     }
     if (coachDancerGroup) coachDancerGroup.visible = false;
+    if (coachSpotMesh) coachSpotMesh.visible = false;
+    missedHintPlayedThisRound = false;
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
     redCorridorPointLight.intensity = 0;
@@ -711,6 +786,8 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
 
     setTimeout(() => {
       if (correct) {
+        consecutiveMissAnomalyId = null;
+        consecutiveMissCount = 0;
         state.inning += 1;
         if (state.inning > 9) {
           state.finished = true;
@@ -726,6 +803,17 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
           playElevatorDing();
         }
       } else {
+        if (state.hasAnomaly && state.anomalyId) {
+          if (state.anomalyId === consecutiveMissAnomalyId) {
+            consecutiveMissCount += 1;
+          } else {
+            consecutiveMissAnomalyId = state.anomalyId;
+            consecutiveMissCount = 1;
+          }
+        } else {
+          consecutiveMissAnomalyId = null;
+          consecutiveMissCount = 0;
+        }
         state.mistakes += 1;
         state.inning = 1;
         setupRound(false);
@@ -1067,13 +1155,33 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
           coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
           coachDancerGroup.visible = true;
           anomalyPointLight.color.setHex(0xdbeafe);
-          anomalyPointLight.intensity = 26;
-          anomalyPointLight.distance = 22;
+          anomalyPointLight.intensity = isMobile ? 42 : 26;
+          anomalyPointLight.distance = isMobile ? 28 : 22;
           anomalyPointLight.position.set(coachTargetX, -2.5, -84.97);
+          if (coachSpotMesh) {
+            coachSpotMesh.position.set(coachTargetX, -6.34, -84.97);
+            coachSpotMesh.visible = true;
+          }
         }
       }
       if (coachDancerGroup && coachDancerGroup.visible) {
         coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
+      }
+
+      // Mobile-only: after missing the same anomaly 3 times in a row, play hint voice near outfield
+      if (
+        isMobile &&
+        state.hasAnomaly &&
+        state.anomalyId &&
+        state.anomalyId === consecutiveMissAnomalyId &&
+        consecutiveMissCount >= 3 &&
+        !missedHintPlayedThisRound &&
+        pos.z < -72
+      ) {
+        missedHintPlayedThisRound = true;
+        const hintAudio = Math.random() < 0.5 ? whatIsThatAudio1 : whatIsThatAudio2;
+        hintAudio.currentTime = 0;
+        hintAudio.play().catch(() => {});
       }
 
       if (lightShowFans.visible && lightShowFans.userData.updateFans) {
@@ -1081,18 +1189,14 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
       }
       extraAnomalies.update(dt, nowSec, pos, player.getYaw());
 
-      // Trigger fallball.mp3 then continuously pitch 1 baseball at a time once player walks past A3 or B3
+      // Trigger fallball.mp3 then unconditionally start single-ball pitching after 0.75s (decoupled from ended callback)
       if (netGonePendingTrigger) {
         const pastA3orB3 = pos.z < Math.min(PILLAR_PAIRS[10].inner.z, PILLAR_PAIRS[19].inner.z);
         if (pastA3orB3) {
           netGonePendingTrigger = false;
           fallBallAudio.currentTime = 0;
           fallBallAudio.play().catch(() => {});
-          const waitMs =
-            Number.isFinite(fallBallAudio.duration) && fallBallAudio.duration > 0.2
-              ? Math.ceil(fallBallAudio.duration * 1000) + 150
-              : 2400;
-          fallBallTimer = setTimeout(startSingleBallFlight, waitMs);
+          fallBallTimer = setTimeout(startSingleBallFlight, 750);
         }
       }
 
