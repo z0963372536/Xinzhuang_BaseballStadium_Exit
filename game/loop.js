@@ -5,6 +5,49 @@ import { createNightAmbience } from './nightAudio.js';
 import { createLightShowFans } from './lightShowPhase1.js';
 import { createExtraAnomalies } from './extraAnomalies.js';
 
+const COMPENDIUM_KEY = 'xinchangcastle_encountered_anomalies_v1';
+const ANOMALY_COMPENDIUM = [
+  { id: 'red_lights', name: '赤焰走廊' },
+  { id: 'flipped_signs', name: '反指標' },
+  { id: 'blue_power_scoreboard', name: '藍色力量覺醒' },
+  { id: 'blackout_elevator', name: '誰關燈?' },
+  { id: 'dancing_coach', name: '指導區的黑影' },
+  { id: 'trash_cans_outer', name: '垃圾桶本來就在這邊?' },
+  { id: 'extra_trash_can', name: '多出來的分類桶' },
+  { id: 'net_gone_baseballs', name: '小心界外球' },
+  { id: 'service_desk_figure', name: '服務台的藍色背影' },
+  { id: 'outfield_light_tower_on', name: '獨亮的外野燈柱' },
+  { id: 'floor_pattern_blue', name: 'Blue Power 磁磚' },
+  { id: 'heavy_thunderstorm', name: '午夜大雷雨' },
+  { id: 'burning_trash_can', name: '比博人傳還燃垃圾桶' },
+  { id: 'outfield_sitting_person', name: '是誰還不回家?' },
+  { id: 'sweeping_worker', name: '永不回頭的清潔員' },
+  { id: 'light_show_phase1', name: '護國神山燈光秀', secret: true },
+];
+
+function getEncounteredSet() {
+  try {
+    const raw = localStorage.getItem(COMPENDIUM_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function recordEncounteredAnomaly(id) {
+  if (!id || id === 'normal') return;
+  try {
+    const set = getEncounteredSet();
+    if (!set.has(id)) {
+      set.add(id);
+      localStorage.setItem(COMPENDIUM_KEY, JSON.stringify([...set]));
+    }
+  } catch {
+    // Ignore storage errors in private browsing
+  }
+}
+
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
  */
@@ -493,6 +536,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
+    recordEncounteredAnomaly(pick);
 
     state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
 
@@ -672,7 +716,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           if (ui.victoryEl) {
             const sec = Math.round((performance.now() - state.startTime) / 1000);
             ui.victoryStatsEl.textContent = `通關時間：${sec} 秒 · 失誤次數：${state.mistakes} 次`;
-            ui.victoryEl.classList.remove('hidden');
+            renderCompendium();
+            showVictorySequence();
           }
         } else {
           setupRound(false);
@@ -755,6 +800,49 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     playElevatorDing();
     nightAmbience.start();
     setSubtitle('');
+  }
+
+  const endingLine1 = document.getElementById('endingLine1');
+  const endingPhotoWrap = document.getElementById('endingPhotoWrap');
+  const endingFooter = document.getElementById('endingFooter');
+  const toggleCompendiumBtn = document.getElementById('toggleCompendiumBtn');
+  const compendiumPanel = document.getElementById('compendiumPanel');
+  let endingTimers = [];
+
+  if (toggleCompendiumBtn && compendiumPanel) {
+    toggleCompendiumBtn.addEventListener('click', () => {
+      compendiumPanel.classList.toggle('hidden');
+    });
+  }
+
+  function renderCompendium() {
+    const encountered = getEncounteredSet();
+    if (toggleCompendiumBtn) {
+      toggleCompendiumBtn.textContent = `異常遭遇圖鑑（已遭遇 ${encountered.size} / ${ANOMALY_COMPENDIUM.length} 種）▾`;
+    }
+    if (!compendiumPanel) return;
+    compendiumPanel.innerHTML = '';
+    for (const item of ANOMALY_COMPENDIUM) {
+      const unlocked = encountered.has(item.id);
+      const div = document.createElement('div');
+      div.className = `comp-item${unlocked ? ' unlocked' : ''}`;
+      const label = item.secret && !unlocked ? '???' : item.name;
+      div.textContent = `${unlocked ? '✓' : '·'} ${label}`;
+      compendiumPanel.appendChild(div);
+    }
+  }
+
+  function showVictorySequence() {
+    for (const t of endingTimers) clearTimeout(t);
+    endingTimers = [];
+    if (endingLine1) endingLine1.classList.remove('show');
+    if (endingPhotoWrap) endingPhotoWrap.classList.remove('show');
+    if (endingFooter) endingFooter.classList.remove('show');
+    if (compendiumPanel) compendiumPanel.classList.add('hidden');
+    if (ui.victoryEl) ui.victoryEl.classList.remove('hidden');
+    endingTimers.push(setTimeout(() => endingLine1?.classList.add('show'), 200));
+    endingTimers.push(setTimeout(() => endingPhotoWrap?.classList.add('show'), 1600));
+    endingTimers.push(setTimeout(() => endingFooter?.classList.add('show'), 2400));
   }
 
   // Start with the opening narrative sequence

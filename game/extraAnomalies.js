@@ -297,13 +297,15 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   thunderAudio.loop = true;
   thunderAudio.preload = 'auto';
   thunderAudio.volume = 0.65;
+  let thunderPending = false;
   let thunderActive = false;
   let nextLightningTimer = 3.2;
   let lightningFlashTimer = 0;
   const origBgHex = scene.background ? scene.background.getHex() : 0x020308;
   const origFogHex = scene.fog ? scene.fog.color.getHex() : 0x020308;
 
-  function activateThunderstorm() {
+  function startThunderstormNow() {
+    thunderPending = false;
     thunderActive = true;
     nextLightningTimer = 2.5 + Math.random() * 3.5;
     lightningFlashTimer = 0;
@@ -315,6 +317,12 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     if (scene.fog) scene.fog.color.setHex(0x0b1220);
     thunderAudio.currentTime = 0;
     thunderAudio.play().catch(() => {});
+  }
+
+  function activateThunderstorm() {
+    // Defer storm & thunder sound until player steps out of the elevator into the concourse
+    thunderPending = true;
+    thunderActive = false;
   }
 
   // 6. burning_trash_can: lightweight GLSL ShaderMaterial wavy flames + dense rising smoke + elongated swaying sparks
@@ -506,7 +514,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     phoneLight.intensity = 3.2;
   }
 
-  // 8. sweeping_worker: city_services_worker_sweeping_ccby_restore50 at 1 of 4 pillar bays, always facing AWAY + invisible air-wall
+  // 8. sweeping_worker: city_services_worker_sweeping_ccby_restore50 tucked near side railing/pillars + fake contact shadow
   const workerGroup = new THREE.Group();
   workerGroup.visible = false;
   rootGroup.add(workerGroup);
@@ -514,6 +522,28 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   workerLight.castShadow = false;
   workerGroup.add(workerLight);
   workerLight.position.set(0, 2.8, 0);
+
+  // Soft elliptical contact shadow on the floor (y + 0.02, castShadow = false)
+  const wShadCanvas = document.createElement('canvas');
+  wShadCanvas.width = 64;
+  wShadCanvas.height = 64;
+  const wsCtx = wShadCanvas.getContext('2d');
+  const wsGrad = wsCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  wsGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0.56)');
+  wsGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
+  wsGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  wsCtx.fillStyle = wsGrad;
+  wsCtx.fillRect(0, 0, 64, 64);
+  const wShadTex = new THREE.CanvasTexture(wShadCanvas);
+  const workerShadowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.05),
+    new THREE.MeshBasicMaterial({ map: wShadTex, transparent: true, depthWrite: false })
+  );
+  workerShadowMesh.rotation.x = -Math.PI / 2;
+  workerShadowMesh.position.y = 0.02;
+  workerShadowMesh.castShadow = false;
+  workerShadowMesh.receiveShadow = false;
+  workerGroup.add(workerShadowMesh);
 
   new GLTFLoader().load(
     './assets/city_services_worker_sweeping_ccby_restore50.glb',
@@ -545,23 +575,24 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
 
   let workerActive = false;
   let workerSpot = { x: 0, z: -50 };
-  function getBayMid(idxA, idxB) {
+  function getBaySideSpot(idxA, idxB) {
     const a = pillarPairs[idxA];
     const b = pillarPairs[idxB];
     if (!a || !b) return null;
-    const ax = (a.inner.x + a.outer.x) * 0.5;
-    const az = (a.inner.z + a.outer.z) * 0.5;
-    const bx = (b.inner.x + b.outer.x) * 0.5;
-    const bz = (b.inner.z + b.outer.z) * 0.5;
+    // Tuck near the inner railing/pillar side (0.18 from inner toward outer) so main walkway stays clear
+    const ax = a.inner.x + (a.outer.x - a.inner.x) * 0.18;
+    const az = a.inner.z + (a.outer.z - a.inner.z) * 0.18;
+    const bx = b.inner.x + (b.outer.x - b.inner.x) * 0.18;
+    const bz = b.inner.z + (b.outer.z - b.inner.z) * 0.18;
     return { x: (ax + bx) * 0.5, z: (az + bz) * 0.5 };
   }
 
   function activateSweepingWorker() {
     const candidates = [
-      getBayMid(19, 20), // 右5 ~ 右6
-      getBayMid(26, 27), // 右12 ~ 右13
-      getBayMid(10, 9),  // 左5 ~ 左6
-      getBayMid(3, 2),   // 左12 ~ 左13
+      getBaySideSpot(19, 20), // 右5 ~ 右6
+      getBaySideSpot(26, 27), // 右12 ~ 右13
+      getBaySideSpot(10, 9),  // 左5 ~ 左6
+      getBaySideSpot(3, 2),   // 左12 ~ 左13
     ].filter(Boolean);
     if (candidates.length === 0) return;
     workerSpot = candidates[Math.floor(Math.random() * candidates.length)];
@@ -643,6 +674,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
       materials.floorMat.needsUpdate = true;
     }
 
+    thunderPending = false;
     if (thunderActive) {
       thunderActive = false;
       stormDome.visible = false;
@@ -700,6 +732,10 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
         playerPos.x = workerSpot.x - (dx / dist) * 4.5;
         playerPos.z = workerSpot.z - (dz / dist) * 4.5;
       }
+    }
+
+    if (thunderPending && (playerPos.z < -13.5 || Math.abs(playerPos.x) > 3.0)) {
+      startThunderstormNow();
     }
 
     if (thunderActive) {

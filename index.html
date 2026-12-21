@@ -61,9 +61,21 @@
 
     <div id="victoryOverlay" class="hidden">
       <div class="victory-card">
-        <h2>9 局結束！成功散場離開球場</h2>
-        <p id="victoryStats">通關時間：0 秒 · 失誤次數：0 次</p>
-        <button id="restartBtn" type="button">再玩一次</button>
+        <p id="endingLine1" class="ending-fade">
+          「剛才那些到底是甚麼東西？ 總覺得這個地方很神奇，讓人想要再多來幾次不想離開....。」
+        </p>
+        <div id="endingPhotoWrap" class="ending-fade">
+          <img id="endingPhoto" src="./assets/leave.jpg" alt="離開新莊城堡" />
+          <p id="endingLine2">「我一定會馬上再回來的 新莊城堡。」</p>
+        </div>
+        <div id="endingFooter" class="ending-fade">
+          <p id="victoryStats">通關時間：0 秒 · 失誤次數：0 次</p>
+          <div class="compendium-wrap">
+            <button id="toggleCompendiumBtn" type="button">異常遭遇圖鑑（0 / 16）▾</button>
+            <div id="compendiumPanel" class="hidden"></div>
+          </div>
+          <button id="restartBtn" type="button">再玩一次</button>
+        </div>
       </div>
     </div>
 

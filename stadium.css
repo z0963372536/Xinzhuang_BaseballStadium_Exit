@@ -312,21 +312,110 @@ body {
 
 .victory-card {
   padding: 32px 28px;
+  width: min(520px, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 26px 22px;
   border-radius: 16px;
   text-align: center;
-  background: rgba(15, 24, 42, 0.95);
+  background: rgba(6, 10, 20, 0.96);
   border: 1px solid rgba(96, 165, 250, 0.45);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
 }
 
-.victory-card h2 {
-  font-size: 1.5rem;
+.ending-fade {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.ending-fade.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#endingLine1 {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: #e2e8f0;
+  margin-bottom: 14px;
+}
+
+#endingPhotoWrap {
+  margin-bottom: 14px;
+}
+
+#endingPhoto {
+  width: 100%;
+  max-height: 230px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   margin-bottom: 10px;
 }
 
-.victory-card p {
+#endingLine2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #93c5fd;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+#victoryStats {
+  font-size: 0.88rem;
   color: #cbd5e1;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+}
+
+.compendium-wrap {
+  margin-bottom: 14px;
+}
+
+#toggleCompendiumBtn {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  background: rgba(15, 23, 42, 0.9);
+  color: #bfdbfe;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#compendiumPanel {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.88);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  text-align: left;
+  font-size: 0.78rem;
+}
+
+#compendiumPanel.hidden {
+  display: none;
+}
+
+.comp-item {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.45);
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.comp-item.unlocked {
+  background: rgba(30, 58, 138, 0.45);
+  color: #f1f5f9;
+  border: 1px solid rgba(96, 165, 250, 0.3);
 }
 
 #restartBtn {
