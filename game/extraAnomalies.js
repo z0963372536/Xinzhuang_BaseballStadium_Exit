@@ -10,8 +10,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  * - heavy_thunderstorm
  * - burning_trash_can
  * - outfield_sitting_person
+ * - sweeping_worker
  */
-export function createExtraAnomalies({ scene, materials, groups, origEnvIntensity }) {
+export function createExtraAnomalies({ scene, materials, groups, origEnvIntensity, pillarPairs = [] }) {
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
 
@@ -37,52 +38,77 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     extraTrashCanMesh.visible = true;
   }
 
-  // 2. service_desk_figure: reuse pitcher shadow figure scaled to human standing height (~1.72m)
+  // 2. service_desk_figure: dapper_waiter_in_uniform_ccby_restore50 in Fubon navy (#1A3461) + white accents, vanishes on approach or >0.5s gaze
   let serviceDeskFigure = null;
-  function setServiceDeskProto(loadedScene, shadowMat) {
-    if (serviceDeskFigure) return;
-    const clone = loadedScene.clone();
-    clone.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    clone.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.frustumCulled = false;
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-        obj.material = shadowMat;
-        box.expandByObject(obj);
-      }
-    });
-    if (box.isEmpty()) box.setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-    const scale = size.y > 0.001 ? 1.82 / size.y : 1;
+  new GLTFLoader().load(
+    './assets/dapper_waiter_in_uniform_ccby_restore50.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.frustumCulled = false;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          box.expandByObject(obj);
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const recolored = mats.map((m) => {
+            if (!m) return m;
+            const c = m.clone();
+            const n = `${obj.name || ''} ${c.name || ''}`.toLowerCase();
+            if (n.includes('skin') || n.includes('face') || n.includes('head') || n.includes('hand') || n.includes('hair')) {
+              return c;
+            }
+            const lum = c.color ? (c.color.r * 0.3 + c.color.g * 0.59 + c.color.b * 0.11) : 0.2;
+            if (n.includes('shirt') || n.includes('collar') || n.includes('cuff') || n.includes('white') || lum > 0.62) {
+              c.color.setHex(0xf1f5f9);
+            } else {
+              c.color.setHex(0x1a3461);
+            }
+            return c;
+          });
+          obj.material = Array.isArray(obj.material) ? recolored : recolored[0];
+        }
+      });
+      if (box.isEmpty()) box.setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = size.y > 0.001 ? 1.82 / size.y : 1;
 
-    const wrapper = new THREE.Group();
-    clone.scale.multiplyScalar(scale);
-    clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-    wrapper.add(clone);
-    wrapper.visible = false;
-    rootGroup.add(wrapper);
-    serviceDeskFigure = wrapper;
-  }
+      const wrapper = new THREE.Group();
+      root.scale.multiplyScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      wrapper.add(root);
+      wrapper.visible = false;
+      rootGroup.add(wrapper);
+      serviceDeskFigure = wrapper;
+    },
+    undefined,
+    () => {}
+  );
 
-  const deskBackLight = new THREE.PointLight(0x93c5fd, 0, 8, 1.8);
-  deskBackLight.castShadow = false;
-  rootGroup.add(deskBackLight);
+  const deskFrontLight = new THREE.PointLight(0xe2e8f0, 0, 9, 1.6);
+  deskFrontLight.castShadow = false;
+  rootGroup.add(deskFrontLight);
   let deskActive = false;
+  let deskVanished = false;
+  let deskGazeTimer = 0;
+  let deskAnchor = null;
 
   function activateServiceDeskFigure() {
-    const anchor = groups.booths?.userData.serviceDeskAnchor;
-    if (!serviceDeskFigure || !anchor) return;
+    deskAnchor = groups.booths?.userData.serviceDeskAnchor || null;
+    if (!serviceDeskFigure || !deskAnchor) return;
     deskActive = true;
-    serviceDeskFigure.position.set(anchor.x, 0, anchor.z);
-    serviceDeskFigure.lookAt(anchor.lookX, 0, anchor.lookZ);
+    deskVanished = false;
+    deskGazeTimer = 0;
+    serviceDeskFigure.position.set(deskAnchor.x, 0, deskAnchor.z);
+    serviceDeskFigure.lookAt(deskAnchor.lookX, 0, deskAnchor.lookZ);
     serviceDeskFigure.visible = true;
-    deskBackLight.position.set(anchor.backX, 2.05, anchor.backZ);
-    deskBackLight.intensity = 4.2;
+    deskFrontLight.position.set(deskAnchor.lookX * 0.25 + deskAnchor.x * 0.75, 2.2, deskAnchor.lookZ * 0.25 + deskAnchor.z * 0.75);
+    deskFrontLight.intensity = 6.5;
   }
 
   // 3. outfield_light_tower_on: brighten one tower's bulbs + 1 diagonal beam + ground spot on empty grass
@@ -291,45 +317,48 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     thunderAudio.play().catch(() => {});
   }
 
-  // 6. burning_trash_can: sharp-tipped wavy flame tongues + circular embers + faint rising smoke + audio sequence
-  const fireCanvas = document.createElement('canvas');
-  fireCanvas.width = 64;
-  fireCanvas.height = 128;
-  const fCtx = fireCanvas.getContext('2d');
-  fCtx.clearRect(0, 0, 64, 128);
-  fCtx.beginPath();
-  fCtx.moveTo(32, 6); // sharp flame tip
-  fCtx.bezierCurveTo(40, 32, 50, 56, 48, 86);
-  fCtx.bezierCurveTo(56, 102, 50, 120, 32, 122);
-  fCtx.bezierCurveTo(14, 120, 8, 102, 16, 86);
-  fCtx.bezierCurveTo(14, 56, 24, 32, 32, 6);
-  fCtx.closePath();
-  const fGrad = fCtx.createLinearGradient(0, 122, 0, 6);
-  fGrad.addColorStop(0.0, 'rgba(255, 251, 224, 1.0)');
-  fGrad.addColorStop(0.28, 'rgba(255, 168, 28, 0.92)');
-  fGrad.addColorStop(0.65, 'rgba(230, 57, 36, 0.65)');
-  fGrad.addColorStop(1.0, 'rgba(180, 20, 0, 0.0)');
-  fCtx.fillStyle = fGrad;
-  fCtx.fill();
-  const fireTex = new THREE.CanvasTexture(fireCanvas);
-  fireTex.colorSpace = THREE.SRGBColorSpace;
-
+  // 6. burning_trash_can: lightweight GLSL ShaderMaterial wavy flames + dense rising smoke + elongated swaying sparks
   const fireGroup = new THREE.Group();
   fireGroup.visible = false;
   rootGroup.add(fireGroup);
 
-  const fireMat = new THREE.MeshBasicMaterial({
-    map: fireTex,
+  const fireShaderMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float y = vUv.y;
+        float wave = sin(y * 9.5 - uTime * 8.5) * 0.11 * y + sin(y * 16.0 - uTime * 13.0) * 0.05 * y;
+        float x = abs((vUv.x - 0.5) * 2.0 + wave);
+        float width = mix(0.72, 0.02, pow(y, 0.85));
+        float shape = smoothstep(width, width * 0.25, x) * smoothstep(0.0, 0.14, y) * (1.0 - smoothstep(0.78, 1.0, y));
+        float flicker = 0.85 + 0.15 * sin(uTime * 17.0 + y * 6.0);
+        float alpha = clamp(shape * flicker, 0.0, 1.0);
+        vec3 colCore = vec3(1.0, 0.96, 0.72);
+        vec3 colMid = vec3(1.0, 0.45, 0.06);
+        vec3 colTip = vec3(0.82, 0.12, 0.02);
+        vec3 col = mix(colCore, colMid, smoothstep(0.15, 0.55, y));
+        col = mix(col, colTip, smoothstep(0.55, 0.92, y));
+        gl_FragColor = vec4(col, alpha * 0.92);
+      }
+    `,
     transparent: true,
-    opacity: 0.92,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const firePlanes = [];
   for (let i = 0; i < 3; i++) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.18), fireMat);
-    p.position.y = 1.15;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.35), fireShaderMat);
+    p.position.y = 1.2;
     p.rotation.y = (i * Math.PI) / 3;
     p.castShadow = false;
     p.receiveShadow = false;
@@ -337,65 +366,65 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     firePlanes.push(p);
   }
 
-  // Soft circular glow sprite for embers (prevents square particles)
-  const emberSpriteCanvas = document.createElement('canvas');
-  emberSpriteCanvas.width = 32;
-  emberSpriteCanvas.height = 32;
-  const esCtx = emberSpriteCanvas.getContext('2d');
-  const esGrad = esCtx.createRadialGradient(16, 16, 1, 16, 16, 15);
-  esGrad.addColorStop(0.0, 'rgba(255, 230, 140, 1.0)');
-  esGrad.addColorStop(0.45, 'rgba(255, 140, 20, 0.8)');
-  esGrad.addColorStop(1.0, 'rgba(255, 80, 0, 0.0)');
-  esCtx.fillStyle = esGrad;
-  esCtx.fillRect(0, 0, 32, 32);
-  const emberSpriteTex = new THREE.CanvasTexture(emberSpriteCanvas);
-  emberSpriteTex.colorSpace = THREE.SRGBColorSpace;
-
-  const emberCount = 18;
-  const emberPos = new Float32Array(emberCount * 3);
-  const emberSpeeds = [];
-  for (let i = 0; i < emberCount; i++) {
-    emberPos[i * 3] = (Math.random() - 0.5) * 0.42;
-    emberPos[i * 3 + 1] = 0.8 + Math.random() * 1.4;
-    emberPos[i * 3 + 2] = (Math.random() - 0.5) * 0.42;
-    emberSpeeds.push(0.8 + Math.random() * 0.9);
+  // Elongated swaying spark streaks (1 LineSegments draw call)
+  const sparkCount = 22;
+  const sparkPos = new Float32Array(sparkCount * 6);
+  const sparkMeta = [];
+  for (let i = 0; i < sparkCount; i++) {
+    const bx = (Math.random() - 0.5) * 0.36;
+    const by = 0.85 + Math.random() * 1.4;
+    const bz = (Math.random() - 0.5) * 0.36;
+    sparkPos[i * 6] = bx;
+    sparkPos[i * 6 + 1] = by;
+    sparkPos[i * 6 + 2] = bz;
+    sparkPos[i * 6 + 3] = bx;
+    sparkPos[i * 6 + 4] = by + 0.11;
+    sparkPos[i * 6 + 5] = bz;
+    sparkMeta.push({
+      bx,
+      bz,
+      y: by,
+      speed: 0.9 + Math.random() * 1.1,
+      swayAmp: 0.08 + Math.random() * 0.12,
+      swayFreq: 3.5 + Math.random() * 3.5,
+      phase: Math.random() * Math.PI * 2,
+    });
   }
-  const emberGeo = new THREE.BufferGeometry();
-  const emberAttr = new THREE.BufferAttribute(emberPos, 3);
-  emberGeo.setAttribute('position', emberAttr);
-  const emberPoints = new THREE.Points(
-    emberGeo,
-    new THREE.PointsMaterial({
-      map: emberSpriteTex,
-      size: 0.14,
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkAttr = new THREE.BufferAttribute(sparkPos, 3);
+  sparkGeo.setAttribute('position', sparkAttr);
+  const sparkLines = new THREE.LineSegments(
+    sparkGeo,
+    new THREE.LineBasicMaterial({
+      color: 0xfbbf24,
       transparent: true,
       opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  emberPoints.frustumCulled = false;
-  fireGroup.add(emberPoints);
+  sparkLines.frustumCulled = false;
+  fireGroup.add(sparkLines);
 
-  // Faint rising dark-grey smoke wisps
+  // Dense rising dark-grey smoke wisps (growing & fading)
   const smokeCanvas = document.createElement('canvas');
   smokeCanvas.width = 64;
   smokeCanvas.height = 64;
   const smCtx = smokeCanvas.getContext('2d');
   const smGrad = smCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  smGrad.addColorStop(0.0, 'rgba(71, 85, 105, 0.55)');
-  smGrad.addColorStop(0.55, 'rgba(51, 65, 85, 0.25)');
-  smGrad.addColorStop(1.0, 'rgba(30, 41, 59, 0.0)');
+  smGrad.addColorStop(0.0, 'rgba(55, 65, 81, 0.65)');
+  smGrad.addColorStop(0.55, 'rgba(31, 41, 55, 0.34)');
+  smGrad.addColorStop(1.0, 'rgba(17, 24, 39, 0.0)');
   smCtx.fillStyle = smGrad;
   smCtx.fillRect(0, 0, 64, 64);
   const smokeTex = new THREE.CanvasTexture(smokeCanvas);
-  const smokeGeo = new THREE.PlaneGeometry(0.65, 0.65);
+  const smokeGeo = new THREE.PlaneGeometry(0.75, 0.75);
   const smokeWisps = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 14; i++) {
     const smMat = new THREE.MeshBasicMaterial({
       map: smokeTex,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.34,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -403,7 +432,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     smMesh.castShadow = false;
     smMesh.receiveShadow = false;
     fireGroup.add(smMesh);
-    smokeWisps.push({ mesh: smMesh, mat: smMat, phase: i / 5 });
+    smokeWisps.push({ mesh: smMesh, mat: smMat, phase: i / 14, driftX: (Math.random() - 0.5) * 0.25, driftZ: (Math.random() - 0.5) * 0.25 });
   }
 
   // 7. outfield_sitting_person: baseball_sit_ccby_SlimWolf6270 in left outfield seats + dim cold phone-screen glow
@@ -477,6 +506,71 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     phoneLight.intensity = 3.2;
   }
 
+  // 8. sweeping_worker: city_services_worker_sweeping_ccby_restore50 at 1 of 4 pillar bays, always facing AWAY + invisible air-wall
+  const workerGroup = new THREE.Group();
+  workerGroup.visible = false;
+  rootGroup.add(workerGroup);
+  const workerLight = new THREE.PointLight(0xdbeafe, 0, 10, 1.6);
+  workerLight.castShadow = false;
+  workerGroup.add(workerLight);
+  workerLight.position.set(0, 2.8, 0);
+
+  new GLTFLoader().load(
+    './assets/city_services_worker_sweeping_ccby_restore50.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.frustumCulled = false;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          box.expandByObject(obj);
+        }
+      });
+      if (box.isEmpty()) box.setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = size.y > 0.001 ? 1.78 / size.y : 1;
+      root.scale.multiplyScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      workerGroup.add(root);
+    },
+    undefined,
+    () => {}
+  );
+
+  let workerActive = false;
+  let workerSpot = { x: 0, z: -50 };
+  function getBayMid(idxA, idxB) {
+    const a = pillarPairs[idxA];
+    const b = pillarPairs[idxB];
+    if (!a || !b) return null;
+    const ax = (a.inner.x + a.outer.x) * 0.5;
+    const az = (a.inner.z + a.outer.z) * 0.5;
+    const bx = (b.inner.x + b.outer.x) * 0.5;
+    const bz = (b.inner.z + b.outer.z) * 0.5;
+    return { x: (ax + bx) * 0.5, z: (az + bz) * 0.5 };
+  }
+
+  function activateSweepingWorker() {
+    const candidates = [
+      getBayMid(19, 20), // 右5 ~ 右6
+      getBayMid(26, 27), // 右12 ~ 右13
+      getBayMid(10, 9),  // 左5 ~ 左6
+      getBayMid(3, 2),   // 左12 ~ 左13
+    ].filter(Boolean);
+    if (candidates.length === 0) return;
+    workerSpot = candidates[Math.floor(Math.random() * candidates.length)];
+    workerActive = true;
+    workerGroup.position.set(workerSpot.x, 0, workerSpot.z);
+    workerGroup.visible = true;
+    workerLight.intensity = 5.5;
+  }
+
   const fireLight = new THREE.PointLight(0xff5a1f, 0, 14, 1.6);
   fireLight.castShadow = false;
   fireLight.position.set(0, 1.45, 0);
@@ -524,12 +618,18 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
   function clear() {
     if (extraTrashCanMesh) extraTrashCanMesh.visible = false;
     deskActive = false;
-    deskBackLight.intensity = 0;
+    deskVanished = false;
+    deskGazeTimer = 0;
+    deskFrontLight.intensity = 0;
     if (serviceDeskFigure) serviceDeskFigure.visible = false;
     const signMats = groups.booths?.userData.infoSignMats;
     if (signMats) {
       for (const m of signMats) m.color.setHex(0xffffff);
     }
+
+    workerActive = false;
+    workerGroup.visible = false;
+    workerLight.intensity = 0;
 
     if (activeTowerEntry) {
       activeTowerEntry.bulbs.material = activeTowerEntry.origMat;
@@ -569,14 +669,36 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     fireCracklingAudio.currentTime = 0;
   }
 
-  function update(dt, nowSec, playerPos) {
-    if (deskActive && serviceDeskFigure) {
-      serviceDeskFigure.lookAt(playerPos.x, 0, playerPos.z);
-      const signMats = groups.booths?.userData.infoSignMats;
-      if (signMats) {
-        const flick = Math.sin(nowSec * 23.0) * Math.sin(nowSec * 11.0);
-        const colHex = flick > 0.35 ? 0x263244 : 0xffffff;
-        for (const m of signMats) m.color.setHex(colHex);
+  function update(dt, nowSec, playerPos, playerYaw = 0) {
+    if (deskActive && !deskVanished && serviceDeskFigure && deskAnchor) {
+      const dx = deskAnchor.x - playerPos.x;
+      const dz = deskAnchor.z - playerPos.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const fwdX = -Math.sin(playerYaw);
+      const fwdZ = -Math.cos(playerYaw);
+      const dot = (fwdX * dx + fwdZ * dz) / dist;
+      if (dist < 22 && dot > 0.92) {
+        deskGazeTimer += dt;
+      } else {
+        deskGazeTimer = Math.max(0, deskGazeTimer - dt * 0.5);
+      }
+      if (dist < 6.0 || deskGazeTimer > 0.5) {
+        deskVanished = true;
+        serviceDeskFigure.visible = false;
+        deskFrontLight.intensity = 0;
+      }
+    }
+
+    if (workerActive) {
+      const dx = workerSpot.x - playerPos.x;
+      const dz = workerSpot.z - playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      // Always face directly AWAY from player
+      workerGroup.lookAt(workerSpot.x + dx, 0, workerSpot.z + dz);
+      // Invisible air-wall preventing player from approaching closer than 4.5 units
+      if (dist < 4.5 && dist > 0.001) {
+        playerPos.x = workerSpot.x - (dx / dist) * 4.5;
+        playerPos.z = workerSpot.z - (dz / dist) * 4.5;
       }
     }
 
@@ -633,34 +755,41 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
         }
       }
       if (burnTriggered) {
-        for (let i = 0; i < firePlanes.length; i++) {
-          const p = firePlanes[i];
-          const sy = 0.88 + 0.25 * Math.sin(nowSec * 14.0 + i * 2.1);
-          const sx = 0.94 + 0.08 * Math.cos(nowSec * 11.0 + i);
-          p.scale.set(sx, sy, 1);
-          p.rotation.z = Math.sin(nowSec * 9.5 + i * 2.0) * 0.12;
+        fireShaderMat.uniforms.uTime.value = nowSec;
+        for (let i = 0; i < sparkCount; i++) {
+          const sm = sparkMeta[i];
+          sm.y += dt * sm.speed;
+          if (sm.y > 2.65) sm.y = 0.85;
+          const sway = Math.sin(nowSec * sm.swayFreq + sm.phase) * sm.swayAmp;
+          const sx = sm.bx + sway;
+          sparkPos[i * 6] = sx;
+          sparkPos[i * 6 + 1] = sm.y;
+          sparkPos[i * 6 + 2] = sm.bz;
+          sparkPos[i * 6 + 3] = sx + sway * 0.25;
+          sparkPos[i * 6 + 4] = sm.y + 0.13;
+          sparkPos[i * 6 + 5] = sm.bz;
         }
-        for (let i = 0; i < emberCount; i++) {
-          let ey = emberPos[i * 3 + 1] + dt * emberSpeeds[i];
-          if (ey > 2.35) ey = 0.85;
-          emberPos[i * 3 + 1] = ey;
-        }
-        emberAttr.needsUpdate = true;
+        sparkAttr.needsUpdate = true;
         for (let i = 0; i < smokeWisps.length; i++) {
           const w = smokeWisps[i];
-          const sp = (nowSec * 0.35 + w.phase) % 1.0;
-          w.mesh.position.set(Math.sin(nowSec * 1.5 + i) * 0.12, 1.55 + sp * 1.8, Math.cos(nowSec * 1.3 + i) * 0.12);
-          w.mesh.scale.setScalar(0.75 + sp * 0.9);
-          w.mesh.lookAt(playerPos.x, 1.55 + sp * 1.8, playerPos.z);
-          w.mat.opacity = (1 - sp) * 0.26;
+          const sp = (nowSec * 0.32 + w.phase) % 1.0;
+          const sy = 1.5 + sp * 2.5;
+          w.mesh.position.set(w.driftX * sp + Math.sin(nowSec * 1.4 + i) * 0.14, sy, w.driftZ * sp + Math.cos(nowSec * 1.2 + i) * 0.14);
+          w.mesh.scale.setScalar(0.65 + sp * 1.45);
+          w.mesh.lookAt(playerPos.x, sy, playerPos.z);
+          w.mat.opacity = (1 - sp) * 0.34;
         }
-        fireLight.intensity = 9.0 + Math.sin(nowSec * 19.0) * 3.2 + Math.sin(nowSec * 31.0) * 1.8;
+        fireLight.intensity = 9.0 + Math.sin(nowSec * 19.0) * 3.2 + Math.sin(nowSec * 31.0) * 2.0;
+        fireLight.position.set(
+          Math.sin(nowSec * 23.0) * 0.12,
+          1.45 + Math.cos(nowSec * 17.0) * 0.08,
+          Math.cos(nowSec * 29.0) * 0.12
+        );
       }
     }
   }
 
   return {
-    setServiceDeskProto,
     activateExtraTrashCan,
     activateServiceDeskFigure,
     activateOutfieldTower,
@@ -668,6 +797,7 @@ export function createExtraAnomalies({ scene, materials, groups, origEnvIntensit
     activateThunderstorm,
     activateBurningTrashCan,
     activateOutfieldSittingPerson,
+    activateSweepingWorker,
     clear,
     update,
   };

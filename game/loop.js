@@ -229,7 +229,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       wrapper.visible = false;
       scene.add(wrapper);
       coachDancerGroup = wrapper;
-      extraAnomalies.setServiceDeskProto(root, shadowFigureMat);
     },
     undefined,
     () => {}
@@ -242,9 +241,11 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   const flyingBalls = [];
   let flyingBallsActive = false;
   let netGonePendingTrigger = false;
+  let netGonePitchingLoop = false;
+  let nextBallCooldown = 0;
   let singleBallFlightT = 0;
   let fallBallTimer = null;
-  const fallBallAudio = new Audio('./assets/sound/voice/fallball.m4a');
+  const fallBallAudio = new Audio('./assets/sound/voice/fallball.mp3');
   fallBallAudio.loop = false;
   fallBallAudio.preload = 'auto';
   fallBallAudio.volume = 0.85;
@@ -255,6 +256,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       fallBallTimer = null;
     }
     if (!state.hasAnomaly || state.anomalyId !== 'net_gone_baseballs') return;
+    netGonePitchingLoop = true;
     flyingBallsActive = true;
     flyingBallsGroup.visible = true;
     singleBallFlightT = 0;
@@ -357,6 +359,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     materials,
     groups,
     origEnvIntensity: scene.environmentIntensity,
+    pillarPairs: PILLAR_PAIRS,
   });
 
   function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
@@ -399,6 +402,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     blackoutPending = false;
     coachDancerPending = false;
     netGonePendingTrigger = false;
+    netGonePitchingLoop = false;
+    nextBallCooldown = 0;
     if (fallBallTimer !== null) {
       clearTimeout(fallBallTimer);
       fallBallTimer = null;
@@ -483,6 +488,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'heavy_thunderstorm',
       'burning_trash_can',
       'outfield_sitting_person',
+      'sweeping_worker',
       ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
@@ -531,6 +537,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       extraAnomalies.activateBurningTrashCan();
     } else if (pick === 'outfield_sitting_person') {
       extraAnomalies.activateOutfieldSittingPerson();
+    } else if (pick === 'sweeping_worker') {
+      extraAnomalies.activateSweepingWorker();
     } else if (pick === 'light_show_phase1') {
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
@@ -980,9 +988,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (lightShowFans.visible && lightShowFans.userData.updateFans) {
         lightShowFans.userData.updateFans(nowSec);
       }
-      extraAnomalies.update(dt, nowSec, pos);
+      extraAnomalies.update(dt, nowSec, pos, player.getYaw());
 
-      // Trigger fallball.m4a then launch 1 baseball once player walks past A3 or B3
+      // Trigger fallball.mp3 then continuously pitch 1 baseball at a time once player walks past A3 or B3
       if (netGonePendingTrigger) {
         const pastA3orB3 = pos.z < Math.min(PILLAR_PAIRS[10].inner.z, PILLAR_PAIRS[19].inner.z);
         if (pastA3orB3) {
@@ -997,19 +1005,28 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         }
       }
 
-      // Animate single flying baseball thrown from the field toward the player
-      if (flyingBallsActive && flyingBalls.length > 0) {
-        const b = flyingBalls[0];
-        singleBallFlightT = Math.min(1, singleBallFlightT + dt * 0.58);
-        const t = singleBallFlightT;
-        const bx = THREE.MathUtils.lerp(b.origin.x, b.targetX, t);
-        const bz = THREE.MathUtils.lerp(b.origin.z, b.targetZ, t);
-        const by = THREE.MathUtils.lerp(b.origin.y, 1.55, t) + Math.sin(t * Math.PI) * 4.2;
-        b.mesh.position.set(bx, by, bz);
-        b.mesh.rotation.x += dt * 11;
-        b.mesh.rotation.z += dt * 8;
-        if (t >= 1) {
-          flyingBallsActive = false;
+      // Animate continuous single-ball pitching (1 ball at a time, 1.5..2.5s interval)
+      if (netGonePitchingLoop && flyingBalls.length > 0) {
+        if (flyingBallsActive) {
+          const b = flyingBalls[0];
+          singleBallFlightT = Math.min(1, singleBallFlightT + dt * 0.58);
+          const t = singleBallFlightT;
+          const bx = THREE.MathUtils.lerp(b.origin.x, b.targetX, t);
+          const bz = THREE.MathUtils.lerp(b.origin.z, b.targetZ, t);
+          const by = THREE.MathUtils.lerp(b.origin.y, 1.55, t) + Math.sin(t * Math.PI) * 4.2;
+          b.mesh.position.set(bx, by, bz);
+          b.mesh.rotation.x += dt * 11;
+          b.mesh.rotation.z += dt * 8;
+          if (t >= 1) {
+            flyingBallsActive = false;
+            flyingBallsGroup.visible = false;
+            nextBallCooldown = 1.5 + Math.random() * 1.0;
+          }
+        } else {
+          nextBallCooldown -= dt;
+          if (nextBallCooldown <= 0) {
+            startSingleBallFlight();
+          }
         }
       }
 

@@ -14,6 +14,7 @@ const ANOMALY_OPTIONS = [
   { id: 'heavy_thunderstorm', label: '大雷雨天氣' },
   { id: 'burning_trash_can', label: '垃圾桶燒起來' },
   { id: 'outfield_sitting_person', label: '外野有人坐著看手機' },
+  { id: 'sweeping_worker', label: '背對玩家的掃地人' },
   { id: 'light_show_phase1', label: '燈光秀' },
 ];
 
