@@ -456,7 +456,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'blue_power_scoreboard') {
       activateScoreboardAnomaly();
     } else if (pick === 'light_show_phase1') {
-      cacheAndDimStadium(0.10, 0.045, 0.18);
+      cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
@@ -560,7 +560,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           } else if (pick === 'blue_power_scoreboard') {
             activateScoreboardAnomaly();
           } else if (pick === 'light_show_phase1') {
-            cacheAndDimStadium(0.10, 0.045, 0.18);
+            cacheAndDimStadium(0.18, 0.075, 0.22);
             lightShowFans.visible = true;
           }
         } else {
@@ -724,6 +724,16 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     },
     setMarqueeScale(scale) {
       mobileMarqueeScale = Math.max(0.45, Math.min(1.25, Number(scale) || 0.72));
+    },
+    getCanopySpotOpacity() {
+      return lightShowFans.userData.getCanopyPeakOpacity
+        ? lightShowFans.userData.getCanopyPeakOpacity()
+        : 0.85;
+    },
+    setCanopySpotOpacity(val) {
+      if (lightShowFans.userData.setCanopyPeakOpacity) {
+        lightShowFans.userData.setCanopyPeakOpacity(val);
+      }
     },
     forceRound(anomalyId, targetInning) {
       if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');

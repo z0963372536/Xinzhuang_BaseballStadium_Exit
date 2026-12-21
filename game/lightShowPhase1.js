@@ -184,19 +184,20 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
 
   const canopySpotAnchors = stadiumHooks.canopySpotAnchors || [];
   const ledRibbonMat = stadiumHooks.ledRibbonMat || null;
-  const fubonBlue = new THREE.Color(0x1d4ed8);
+  const fubonBlue = new THREE.Color(0x2563eb);
   const fubonCyan = new THREE.Color(0x38bdf8);
-  const brightWhite = new THREE.Color(0xf8fafc);
+  const brightWhite = new THREE.Color(0xffffff);
+  let canopyPeakOpacity = 0.85;
 
-  // Soft-edged directional spotlight wash texture (bright hotspot near fixture edge, fading smoothly across canopy)
+  // Soft-edged directional spotlight wash texture (larger bright core, smooth radial fade)
   const washCanvas = document.createElement('canvas');
   washCanvas.width = 128;
   washCanvas.height = 128;
   const wCtx = washCanvas.getContext('2d');
-  const wGrad = wCtx.createRadialGradient(64, 18, 4, 64, 52, 66);
-  wGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
-  wGrad.addColorStop(0.32, 'rgba(255, 255, 255, 0.45)');
-  wGrad.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+  const wGrad = wCtx.createRadialGradient(64, 24, 12, 64, 58, 72);
+  wGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  wGrad.addColorStop(0.38, 'rgba(255, 255, 255, 0.78)');
+  wGrad.addColorStop(0.72, 'rgba(255, 255, 255, 0.28)');
   wGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
   wCtx.fillStyle = wGrad;
   wCtx.fillRect(0, 0, 128, 128);
@@ -253,6 +254,11 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     if (fixtureBarMesh.instanceColor) fixtureBarMesh.instanceColor.needsUpdate = true;
     group.add(fixtureBarMesh);
   }
+
+  group.userData.getCanopyPeakOpacity = () => canopyPeakOpacity;
+  group.userData.setCanopyPeakOpacity = (val) => {
+    canopyPeakOpacity = Math.max(0.2, Math.min(1.0, Number(val) || 0.85));
+  };
 
   group.userData.resetVisuals = () => {
     for (const w of canopyWashes) {
@@ -311,9 +317,9 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       const isWhiteBeat = Math.sin(nowSec * 2.1 + distFromCenter * 0.25) > 0.45;
       const col = isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan);
       w.mat.color.copy(col);
-      w.mat.opacity = 0.08 + pulse * 0.62;
+      w.mat.opacity = 0.12 + pulse * Math.max(0, canopyPeakOpacity - 0.12);
       if (fixtureBarMesh) {
-        tmpCol.copy(col).multiplyScalar(0.35 + pulse * 0.65);
+        tmpCol.copy(col).multiplyScalar(0.45 + pulse * 0.55);
         fixtureBarMesh.setColorAt(k, tmpCol);
       }
     }
