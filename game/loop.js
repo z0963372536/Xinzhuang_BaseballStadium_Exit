@@ -241,6 +241,33 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   scene.add(flyingBallsGroup);
   const flyingBalls = [];
   let flyingBallsActive = false;
+  let netGonePendingTrigger = false;
+  let singleBallFlightT = 0;
+  let fallBallTimer = null;
+  const fallBallAudio = new Audio('./assets/sound/voice/fallball.m4a');
+  fallBallAudio.loop = false;
+  fallBallAudio.preload = 'auto';
+  fallBallAudio.volume = 0.85;
+
+  function startSingleBallFlight() {
+    if (fallBallTimer !== null) {
+      clearTimeout(fallBallTimer);
+      fallBallTimer = null;
+    }
+    if (!state.hasAnomaly || state.anomalyId !== 'net_gone_baseballs') return;
+    flyingBallsActive = true;
+    flyingBallsGroup.visible = true;
+    singleBallFlightT = 0;
+    const p = player.getPosition();
+    if (flyingBalls[0]) {
+      flyingBalls[0].origin.x = p.x < 0 ? -4.5 : 4.5;
+      flyingBalls[0].targetX = p.x;
+      flyingBalls[0].targetZ = p.z;
+    }
+  }
+
+  fallBallAudio.addEventListener('ended', startSingleBallFlight);
+
   new GLTFLoader().load(
     './assets/baseball_ccby_hammaadakhtar.glb',
     (gltf) => {
@@ -259,24 +286,14 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
       proto.add(root);
 
-      const origins = [
-        { x: -4.5, y: -4.4, z: -76 },
-        { x: 4.5, y: -4.0, z: -78 },
-        { x: -1.5, y: -4.6, z: -74 },
-        { x: 2.5, y: -3.8, z: -80 },
-      ];
-      for (let i = 0; i < origins.length; i++) {
-        const ball = proto.clone();
-        flyingBallsGroup.add(ball);
-        flyingBalls.push({
-          mesh: ball,
-          origin: origins[i],
-          phase: i * 0.25,
-          targetX: 0,
-          targetZ: -14,
-          lastCycle: -1,
-        });
-      }
+      const ball = proto.clone();
+      flyingBallsGroup.add(ball);
+      flyingBalls.push({
+        mesh: ball,
+        origin: { x: 4.5, y: -4.2, z: -76 },
+        targetX: 0,
+        targetZ: -14,
+      });
     },
     undefined,
     () => {}
@@ -310,8 +327,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     if (groups.infield?.userData.netGroup) {
       groups.infield.userData.netGroup.visible = false;
     }
-    flyingBallsActive = true;
-    flyingBallsGroup.visible = true;
+    netGonePendingTrigger = true;
+    flyingBallsActive = false;
+    flyingBallsGroup.visible = false;
   }
 
   const lightShowFans = createLightShowFans(
@@ -380,6 +398,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   function clearAnomalies() {
     blackoutPending = false;
     coachDancerPending = false;
+    netGonePendingTrigger = false;
+    if (fallBallTimer !== null) {
+      clearTimeout(fallBallTimer);
+      fallBallTimer = null;
+    }
+    fallBallAudio.pause();
+    fallBallAudio.currentTime = 0;
     flyingBallsActive = false;
     flyingBallsGroup.visible = false;
     lightShowFans.visible = false;
@@ -457,6 +482,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'floor_pattern_blue',
       'heavy_thunderstorm',
       'burning_trash_can',
+      'outfield_sitting_person',
       ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
@@ -503,6 +529,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       extraAnomalies.activateThunderstorm();
     } else if (pick === 'burning_trash_can') {
       extraAnomalies.activateBurningTrashCan();
+    } else if (pick === 'outfield_sitting_person') {
+      extraAnomalies.activateOutfieldSittingPerson();
     } else if (pick === 'light_show_phase1') {
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
@@ -954,23 +982,34 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       }
       extraAnomalies.update(dt, nowSec, pos);
 
-      // Animate flying baseballs thrown from the field toward the player when protective net disappears
+      // Trigger fallball.m4a then launch 1 baseball once player walks past A3 or B3
+      if (netGonePendingTrigger) {
+        const pastA3orB3 = pos.z < Math.min(PILLAR_PAIRS[10].inner.z, PILLAR_PAIRS[19].inner.z);
+        if (pastA3orB3) {
+          netGonePendingTrigger = false;
+          fallBallAudio.currentTime = 0;
+          fallBallAudio.play().catch(() => {});
+          const waitMs =
+            Number.isFinite(fallBallAudio.duration) && fallBallAudio.duration > 0.2
+              ? Math.ceil(fallBallAudio.duration * 1000) + 150
+              : 2400;
+          fallBallTimer = setTimeout(startSingleBallFlight, waitMs);
+        }
+      }
+
+      // Animate single flying baseball thrown from the field toward the player
       if (flyingBallsActive && flyingBalls.length > 0) {
-        for (const b of flyingBalls) {
-          const raw = nowSec * 0.48 + b.phase;
-          const cycle = Math.floor(raw);
-          const t = raw - cycle;
-          if (cycle !== b.lastCycle) {
-            b.lastCycle = cycle;
-            b.targetX = pos.x + (Math.random() - 0.5) * 2.4;
-            b.targetZ = pos.z + (Math.random() - 0.5) * 1.4;
-          }
-          const bx = THREE.MathUtils.lerp(b.origin.x, b.targetX, t);
-          const bz = THREE.MathUtils.lerp(b.origin.z, b.targetZ, t);
-          const by = THREE.MathUtils.lerp(b.origin.y, 1.55, t) + Math.sin(t * Math.PI) * 4.2;
-          b.mesh.position.set(bx, by, bz);
-          b.mesh.rotation.x += dt * 11;
-          b.mesh.rotation.z += dt * 8;
+        const b = flyingBalls[0];
+        singleBallFlightT = Math.min(1, singleBallFlightT + dt * 0.58);
+        const t = singleBallFlightT;
+        const bx = THREE.MathUtils.lerp(b.origin.x, b.targetX, t);
+        const bz = THREE.MathUtils.lerp(b.origin.z, b.targetZ, t);
+        const by = THREE.MathUtils.lerp(b.origin.y, 1.55, t) + Math.sin(t * Math.PI) * 4.2;
+        b.mesh.position.set(bx, by, bz);
+        b.mesh.rotation.x += dt * 11;
+        b.mesh.rotation.z += dt * 8;
+        if (t >= 1) {
+          flyingBallsActive = false;
         }
       }
 

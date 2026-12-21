@@ -13,6 +13,7 @@ const ANOMALY_OPTIONS = [
   { id: 'floor_pattern_blue', label: '地板花色變異（藍格）' },
   { id: 'heavy_thunderstorm', label: '大雷雨天氣' },
   { id: 'burning_trash_can', label: '垃圾桶燒起來' },
+  { id: 'outfield_sitting_person', label: '外野有人坐著看手機' },
   { id: 'light_show_phase1', label: '燈光秀' },
 ];
 

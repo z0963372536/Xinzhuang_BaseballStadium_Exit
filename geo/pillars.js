@@ -87,6 +87,7 @@ export function buildPillars(scene, materials) {
         outerX: p.outer.x - (outDx / outLen) * 0.78,
         outerZ: p.outer.z - (outDz / outLen) * 0.78,
         rotY: pAngle,
+        sectionCode,
       };
       if (secNum <= 5 || secNum % 2 === 1) {
         trashCanPlacements.push(slotInfo);
@@ -138,6 +139,7 @@ export function buildPillars(scene, materials) {
             outerX: loc.outerX,
             outerZ: loc.outerZ,
             rotY: loc.rotY,
+            sectionCode: loc.sectionCode,
           });
         }
       },
