@@ -191,6 +191,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
   const anomalyPointLight = new THREE.PointLight(0xffffff, 0, 55);
   scene.add(anomalyPointLight);
+  const redCorridorPointLight = new THREE.PointLight(0xcc1111, 0, 24, 1.6);
+  redCorridorPointLight.castShadow = false;
+  scene.add(redCorridorPointLight);
 
   // Preload CC-BY pitcher model (CHRIST-STUDY) shaded as a mysterious dark shadow figure in the coach's box
   let coachDancerGroup = null;
@@ -334,7 +337,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
   function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
     scene.traverse((obj) => {
-      if (obj === elevBeacon || obj === anomalyPointLight || obj === lightShowFans) return;
+      if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight || obj === lightShowFans) return;
       let p = obj.parent;
       while (p) {
         if (p === anomalyGroup || p === lightShowFans) return;
@@ -391,6 +394,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     if (coachDancerGroup) coachDancerGroup.visible = false;
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
+    redCorridorPointLight.intensity = 0;
+    groups.concourse?.userData.setCorridorRedMode?.(false);
     scene.environmentIntensity = origEnvIntensity;
     for (const [light, origInt] of savedLights.entries()) {
       light.intensity = origInt;
@@ -448,10 +453,14 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
     if (pick === 'red_lights') {
       materials.lightStripMat.color.setHex(0xff1e2d);
-      anomalyPointLight.color.setHex(0xff1e2d);
-      anomalyPointLight.intensity = 10;
+      groups.concourse?.userData.setCorridorRedMode?.(true);
+      anomalyPointLight.color.setHex(0xff2222);
+      anomalyPointLight.intensity = 14;
       anomalyPointLight.distance = 26;
       anomalyPointLight.position.set(midPos.x, 3.6, midPos.z);
+      redCorridorPointLight.color.setHex(0xcc1111);
+      redCorridorPointLight.intensity = 12;
+      redCorridorPointLight.position.set(0, 3.6, -15.5);
     } else if (pick === 'flipped_signs') {
       if (groups.pillars) {
         groups.pillars.traverse((obj) => {
@@ -475,7 +484,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
-        if (obj === elevBeacon || obj === anomalyPointLight) return;
+        if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight) return;
         let p = obj.parent;
         while (p) {
           if (p === anomalyGroup) return;
@@ -563,6 +572,14 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           state.anomalyScope = 'center';
           if (pick === 'red_lights') {
             materials.lightStripMat.color.setHex(0xff1e2d);
+            groups.concourse?.userData.setCorridorRedMode?.(true);
+            anomalyPointLight.color.setHex(0xff2222);
+            anomalyPointLight.intensity = 14;
+            anomalyPointLight.distance = 26;
+            anomalyPointLight.position.set(0, 3.6, -15.5);
+            redCorridorPointLight.color.setHex(0xcc1111);
+            redCorridorPointLight.intensity = 12;
+            redCorridorPointLight.position.set(32, 3.6, -55);
           } else if (pick === 'flipped_signs' && groups.pillars) {
             groups.pillars.traverse((obj) => {
               if (obj.userData.isSectionSign) obj.rotation.z = Math.PI;

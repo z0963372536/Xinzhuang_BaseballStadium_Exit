@@ -222,7 +222,15 @@ export function buildConcourse(scene, materials) {
     poolLight.target.position.set(mid.x, 0, mid.z);
     group.add(poolLight);
     group.add(poolLight.target);
-    corridorBeamLights.push({ index: i, isFixedOn: isDutyLightOn, tubes: beamTubes, spot: poolLight });
+    corridorBeamLights.push({
+      index: i,
+      isFixedOn: isDutyLightOn,
+      tubes: beamTubes,
+      spot: poolLight,
+      mid,
+      angle,
+      span,
+    });
 
     // Overhead hanging directional signs on selected concourse cross-beams (Photos d9fa092b / a47bddb6 / 63b2058f)
     if (i === 4 || i === 7 || i === 8 || i === 13 || i === 16 || i === 22 || i === 25) {
@@ -396,6 +404,64 @@ export function buildConcourse(scene, materials) {
       chosen.spot.visible = true;
       chosen.spot.intensity = 10;
       for (const t of chosen.tubes) t.material = materials.lightStripMat;
+    }
+  };
+
+  // Soft red ceiling-glow planes under active corridor tubes (shown only during red_lights anomaly)
+  const redGlowCanvas = document.createElement('canvas');
+  redGlowCanvas.width = 64;
+  redGlowCanvas.height = 64;
+  const rgCtx = redGlowCanvas.getContext('2d');
+  const rgGrad = rgCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+  rgGrad.addColorStop(0.0, 'rgba(255, 34, 34, 0.55)');
+  rgGrad.addColorStop(0.5, 'rgba(204, 17, 17, 0.22)');
+  rgGrad.addColorStop(1.0, 'rgba(180, 10, 10, 0.0)');
+  rgCtx.fillStyle = rgGrad;
+  rgCtx.fillRect(0, 0, 64, 64);
+  const redGlowTex = new THREE.CanvasTexture(redGlowCanvas);
+  const redGlowMat = new THREE.MeshBasicMaterial({
+    map: redGlowTex,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const redGlowGeo = new THREE.PlaneGeometry(5.6, 5.6);
+  const redGlowGroup = new THREE.Group();
+  redGlowGroup.visible = false;
+  group.add(redGlowGroup);
+
+  group.userData.setCorridorRedMode = (isRed) => {
+    while (redGlowGroup.children.length > 0) {
+      redGlowGroup.remove(redGlowGroup.children[0]);
+    }
+    redGlowGroup.visible = isRed;
+    for (const entry of corridorBeamLights) {
+      const sp = entry.spot;
+      if (isRed) {
+        if (sp.userData.origColorHex === undefined) {
+          sp.userData.origColorHex = sp.color.getHex();
+        }
+        sp.userData.origIntensity = sp.intensity;
+        sp.color.setHex(0xff2222);
+        if (sp.visible && sp.intensity > 0) {
+          sp.intensity = sp.userData.origIntensity * 1.55;
+          const glow = new THREE.Mesh(redGlowGeo, redGlowMat);
+          glow.position.set(entry.mid.x, ceilingHeight - 0.14, entry.mid.z);
+          glow.rotation.x = Math.PI / 2;
+          glow.castShadow = false;
+          glow.receiveShadow = false;
+          redGlowGroup.add(glow);
+        }
+      } else {
+        if (sp.userData.origColorHex !== undefined) {
+          sp.color.setHex(sp.userData.origColorHex);
+        }
+        if (sp.userData.origIntensity !== undefined) {
+          sp.intensity = sp.userData.origIntensity;
+        }
+      }
     }
   };
 
