@@ -182,17 +182,81 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     return { mesh: patch, mat: pMat, spec };
   });
 
-  const canopyBayMats = stadiumHooks.canopyBayMats || [];
+  const canopySpotAnchors = stadiumHooks.canopySpotAnchors || [];
   const ledRibbonMat = stadiumHooks.ledRibbonMat || null;
   const fubonBlue = new THREE.Color(0x1d4ed8);
   const fubonCyan = new THREE.Color(0x38bdf8);
   const brightWhite = new THREE.Color(0xf8fafc);
 
+  // Soft-edged directional spotlight wash texture (bright hotspot near fixture edge, fading smoothly across canopy)
+  const washCanvas = document.createElement('canvas');
+  washCanvas.width = 128;
+  washCanvas.height = 128;
+  const wCtx = washCanvas.getContext('2d');
+  const wGrad = wCtx.createRadialGradient(64, 18, 4, 64, 52, 66);
+  wGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+  wGrad.addColorStop(0.32, 'rgba(255, 255, 255, 0.45)');
+  wGrad.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+  wGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  wCtx.fillStyle = wGrad;
+  wCtx.fillRect(0, 0, 128, 128);
+  const spotWashTex = new THREE.CanvasTexture(washCanvas);
+
+  const canopyWashes = [];
+  let fixtureBarMesh = null;
+  if (canopySpotAnchors.length > 0) {
+    const washGeo = new THREE.PlaneGeometry(1, 1);
+    // Rotate so canvas top (v=1, hotspot) sits at -Z (outMid fixture edge) and fades toward +Z (frontMid)
+    washGeo.rotateX(-Math.PI / 2);
+
+    for (const anchor of canopySpotAnchors) {
+      const wMat = new THREE.MeshBasicMaterial({
+        map: spotWashTex,
+        color: 0x1d4ed8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const wash = new THREE.Mesh(washGeo, wMat);
+      const midX = (anchor.outMid.x + anchor.frontMid.x) * 0.5;
+      const midZ = (anchor.outMid.z + anchor.frontMid.z) * 0.5;
+      const washLen = Math.hypot(
+        anchor.frontMid.x - anchor.outMid.x,
+        anchor.frontMid.z - anchor.outMid.z
+      );
+      wash.position.set(midX, anchor.archPeakY - 0.28, midZ);
+      wash.scale.set(anchor.spanLen * 0.96, 1, washLen * 0.95);
+      wash.lookAt(anchor.frontMid.x, anchor.archPeakY - 0.28, anchor.frontMid.z);
+      group.add(wash);
+      canopyWashes.push({ bayIdx: anchor.bayIdx, mat: wMat });
+    }
+
+    // Minimal LED fixture source bars right at the outer truss edge of each canopy bay (1 InstancedMesh)
+    const barGeo = new THREE.BoxGeometry(0.62, 0.14, 0.14);
+    const barMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    fixtureBarMesh = new THREE.InstancedMesh(barGeo, barMat, canopySpotAnchors.length);
+    fixtureBarMesh.castShadow = false;
+    fixtureBarMesh.receiveShadow = false;
+    fixtureBarMesh.frustumCulled = false;
+    for (let k = 0; k < canopySpotAnchors.length; k++) {
+      const a = canopySpotAnchors[k];
+      dummy.position.set(a.outMid.x, a.outMid.y, a.outMid.z);
+      dummy.lookAt(a.frontMid.x, a.outMid.y, a.frontMid.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      fixtureBarMesh.setMatrixAt(k, dummy.matrix);
+      fixtureBarMesh.setColorAt(k, fubonBlue);
+    }
+    fixtureBarMesh.instanceMatrix.needsUpdate = true;
+    if (fixtureBarMesh.instanceColor) fixtureBarMesh.instanceColor.needsUpdate = true;
+    group.add(fixtureBarMesh);
+  }
+
   group.userData.resetVisuals = () => {
-    for (const entry of canopyBayMats) {
-      entry.mat.color.setHex(0x6b7d9c);
-      entry.mat.emissive.setHex(0x16294d);
-      entry.mat.emissiveIntensity = 0.04;
+    for (const w of canopyWashes) {
+      w.mat.opacity = 0;
     }
     if (ledRibbonMat) {
       ledRibbonMat.color.setHex(0x0c111a);
@@ -237,14 +301,24 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;
 
-    // Symmetric canopy emissive wave from both wings (bay 1 & 27) inward toward Home Plate (bay 14)
-    for (const entry of canopyBayMats) {
-      const distFromCenter = Math.abs(entry.bayIdx - 14);
+    // Symmetric canopy spotlight-wash wave from both wings (bay 1 & 27) inward toward Home Plate (bay 14)
+    const tmpCol = new THREE.Color();
+    for (let k = 0; k < canopyWashes.length; k++) {
+      const w = canopyWashes[k];
+      const distFromCenter = Math.abs(w.bayIdx - 14);
       const waveVal = Math.sin(nowSec * 4.2 + distFromCenter * 0.52);
       const pulse = 0.5 + 0.5 * waveVal;
       const isWhiteBeat = Math.sin(nowSec * 2.1 + distFromCenter * 0.25) > 0.45;
-      entry.mat.emissive.copy(isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan));
-      entry.mat.emissiveIntensity = 0.08 + pulse * 0.55;
+      const col = isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan);
+      w.mat.color.copy(col);
+      w.mat.opacity = 0.08 + pulse * 0.62;
+      if (fixtureBarMesh) {
+        tmpCol.copy(col).multiplyScalar(0.35 + pulse * 0.65);
+        fixtureBarMesh.setColorAt(k, tmpCol);
+      }
+    }
+    if (fixtureBarMesh && fixtureBarMesh.instanceColor) {
+      fixtureBarMesh.instanceColor.needsUpdate = true;
     }
 
     // 3F LED Ribbon Fascia subtle Fubon blue / white pulse
