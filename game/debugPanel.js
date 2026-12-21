@@ -141,6 +141,12 @@ export function mountDebugPanel(gameLoop) {
         <input id="dbgInningInput" type="number" min="1" max="9" value="2" style="width:68px;" />
       </div>
       <button id="debugApplyBtn" type="button">強制切換並重置回合</button>
+      <hr style="border:none;border-top:1px solid rgba(148,163,184,0.18);margin:2px 0;" />
+      <div class="dbg-row" style="align-items:center;">
+        <label class="dbg-label" for="dbgMarqueeScale">手機跑馬燈縮放</label>
+        <span class="dbg-val" id="dbgMarqueeScaleVal">0.72</span>
+      </div>
+      <input id="dbgMarqueeScale" type="range" min="0.45" max="1.20" step="0.02" value="0.72" style="padding:0;" />
     </div>
   `;
 
@@ -159,6 +165,14 @@ export function mountDebugPanel(gameLoop) {
   const selectEl = panel.querySelector('#dbgSelect');
   const inningInputEl = panel.querySelector('#dbgInningInput');
   const applyBtn = panel.querySelector('#debugApplyBtn');
+  const marqueeSlider = panel.querySelector('#dbgMarqueeScale');
+  const marqueeValEl = panel.querySelector('#dbgMarqueeScaleVal');
+
+  marqueeSlider.addEventListener('input', () => {
+    const v = parseFloat(marqueeSlider.value);
+    marqueeValEl.textContent = v.toFixed(2);
+    gameLoop.setMarqueeScale(v);
+  });
 
   header.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');

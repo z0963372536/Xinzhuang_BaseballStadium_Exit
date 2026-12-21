@@ -99,6 +99,18 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
+  let marqueeHoldTimer = 2.0;
+  let marqueeScrollTime = 0;
+  const isMobileMarquee =
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.matchMedia?.('(pointer: coarse)').matches;
+  let mobileMarqueeScale = 0.72; // Mobile-only scale (desktop stays 1.0 / 42px)
+
+  function resetMarqueeHold() {
+    marqueeHoldTimer = 2.0;
+    marqueeScrollTime = 0;
+  }
   const bluePowerTex = new THREE.TextureLoader().load('./assets/blue-power.jpg');
   bluePowerTex.colorSpace = THREE.SRGBColorSpace;
   const faFubonTex = new THREE.TextureLoader().load('./assets/fa_ccby_fubon.jpg');
@@ -568,6 +580,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
       setTimeout(() => {
         if (ui.fadeEl) ui.fadeEl.classList.remove('active', 'fail');
+        resetMarqueeHold();
         state.transitioning = false;
         // Brief pause while elevator doors slide open so holding W doesn't dash through closed doors
         setTimeout(() => {
@@ -631,6 +644,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     if (randomizeCorridorLights) randomizeCorridorLights();
     updateHud();
     player.teleport(0.0, -6.05, 0.0, 0.74);
+    resetMarqueeHold();
     playElevatorDing();
     nightAmbience.start();
     setSubtitle('');
@@ -648,7 +662,11 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         hasAnomaly: state.hasAnomaly,
         anomalyId: state.anomalyId,
         anomalyScope: state.anomalyScope,
+        marqueeScale: mobileMarqueeScale,
       };
+    },
+    setMarqueeScale(scale) {
+      mobileMarqueeScale = Math.max(0.45, Math.min(1.25, Number(scale) || 0.72));
     },
     forceRound(anomalyId, targetInning) {
       if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');
@@ -739,8 +757,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         elevatorDoors.right.position.x = elevatorDoors.midX + slide;
       }
 
-      // Scroll LED Inning Marquee above the elevator ("第 X 局 / 9 局")
+      // Scroll LED Inning Marquee above the elevator ("第 X 局 / 9 局 · 新莊棒球場 2F")
       if (inningMarquee) {
+        if (marqueeHoldTimer > 0) {
+          marqueeHoldTimer = Math.max(0, marqueeHoldTimer - dt);
+        } else {
+          marqueeScrollTime += dt;
+        }
         const ctx = inningMarquee.canvas.getContext('2d');
         ctx.fillStyle = '#090d16';
         ctx.fillRect(0, 0, 512, 96);
@@ -753,13 +776,17 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           ctx.stroke();
         }
         const msg = `第 ${state.inning} 局 / 9 局   ·   新莊棒球場 2F   ·   `;
-        ctx.font = 'bold 42px "Noto Sans TC", monospace';
+        const activeScale = isMobileMarquee ? mobileMarqueeScale : 1.0;
+        const fontSize = Math.round(42 * activeScale);
+        const baselineY = Math.round(48 + fontSize * 0.34);
+        const startPadX = isMobileMarquee ? 16 : 0;
+        ctx.font = `bold ${fontSize}px "Noto Sans TC", monospace`;
         ctx.fillStyle = '#fb923c';
         ctx.textAlign = 'left';
         const textW = ctx.measureText(msg).width;
-        const offset = (nowSec * 90) % textW;
-        ctx.fillText(msg, -offset, 62);
-        ctx.fillText(msg, textW - offset, 62);
+        const offset = (marqueeScrollTime * 90) % textW;
+        ctx.fillText(msg, startPadX - offset, baselineY);
+        ctx.fillText(msg, startPadX + textW - offset, baselineY);
         inningMarquee.tex.needsUpdate = true;
       }
 
