@@ -605,6 +605,8 @@ export function buildInfield(scene, materials) {
     roughness: 0.6,
     side: THREE.DoubleSide,
   });
+  const canopyBayMats = [];
+  group.userData.canopyBayMats = canopyBayMats;
   const canopySpotAnchors = [];
   group.userData.canopySpotAnchors = canopySpotAnchors;
   const vipWallMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.7 });
@@ -702,7 +704,9 @@ export function buildInfield(scene, materials) {
       archGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       archGeo.setIndex(indices);
       archGeo.computeVertexNormals();
-      group.add(new THREE.Mesh(archGeo, canopyMat));
+      const bayCanopyMat = canopyMat.clone();
+      canopyBayMats.push({ bayIdx: i, mat: bayCanopyMat });
+      group.add(new THREE.Mesh(archGeo, bayCanopyMat));
       canopySpotAnchors.push({
         bayIdx: i,
         outMid: {
@@ -715,8 +719,6 @@ export function buildInfield(scene, materials) {
           y: yFrontBase + archR * 0.72,
           z: (vFront0.z + vFront1.z) * 0.5,
         },
-        spanLen: len,
-        archPeakY: yBase + archR * 0.85,
       });
 
       const addRoofBar = (vA, vB, w = 0.14, h = 0.16) => {
