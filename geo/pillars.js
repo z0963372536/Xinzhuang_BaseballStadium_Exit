@@ -76,17 +76,20 @@ export function buildPillars(scene, materials) {
 
       // Place trash cans under section signs 1..5, and only odd signs after 5 (7, 9, 11)
       const secNum = parseInt(sectionCode.slice(1), 10);
+      const outDx = p.outer.x - p.inner.x;
+      const outDz = p.outer.z - p.inner.z;
+      const outLen = Math.hypot(outDx, outDz) || 1;
+      const slotInfo = {
+        x: p.inner.x + (outDx / outLen) * 0.78,
+        z: p.inner.z + (outDz / outLen) * 0.78,
+        outerX: p.outer.x - (outDx / outLen) * 0.78,
+        outerZ: p.outer.z - (outDz / outLen) * 0.78,
+        rotY: pAngle,
+      };
       if (secNum <= 5 || secNum % 2 === 1) {
-        const outDx = p.outer.x - p.inner.x;
-        const outDz = p.outer.z - p.inner.z;
-        const outLen = Math.hypot(outDx, outDz) || 1;
-        trashCanPlacements.push({
-          x: p.inner.x + (outDx / outLen) * 0.78,
-          z: p.inner.z + (outDz / outLen) * 0.78,
-          outerX: p.outer.x - (outDx / outLen) * 0.78,
-          outerZ: p.outer.z - (outDz / outLen) * 0.78,
-          rotY: pAngle,
-        });
+        trashCanPlacements.push(slotInfo);
+      } else {
+        evenPillarSlots.push(slotInfo);
       }
     }
 
@@ -101,6 +104,8 @@ export function buildPillars(scene, materials) {
   // Load CC-BY trash can model (YuryMisiyuk) and place at qualifying section pillars
   const trashCanEntries = [];
   group.userData.trashCanEntries = trashCanEntries;
+  const evenPillarSlots = [];
+  group.userData.evenPillarSlots = evenPillarSlots;
   if (trashCanPlacements.length > 0) {
     setTrashCanColliders(trashCanPlacements);
     new GLTFLoader().load(
@@ -119,6 +124,7 @@ export function buildPillars(scene, materials) {
         root.scale.multiplyScalar(scale);
         root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
         proto.add(root);
+        group.userData.trashCanProto = proto;
 
         for (const loc of trashCanPlacements) {
           const bin = proto.clone();

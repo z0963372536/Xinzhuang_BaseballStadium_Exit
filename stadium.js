@@ -73,6 +73,7 @@ async function init() {
     );
     skyDome.rotation.y = 0.85;
     scene.add(skyDome);
+    scene.userData.skyDome = skyDome;
   });
 
   // Environment reflection probe (kept low so unlit corridor stretches stay genuinely dark)
@@ -253,7 +254,6 @@ async function init() {
   setProgress(0.95, '準備就緒...');
   const player = createPlayerController(camera, canvas, zoneBadgeEl);
 
-  let currentMode = 'single';
   const gameLoop = createGameLoop({
     scene,
     player,
@@ -279,12 +279,7 @@ async function init() {
     },
   });
 
-  document.getElementById('panelModeABtn')?.addEventListener('click', () => {
-    currentMode = 'single';
-    gameLoop.chooseIntroMode('single');
-  });
   document.getElementById('panelModeCBtn')?.addEventListener('click', () => {
-    currentMode = 'both';
     gameLoop.chooseIntroMode('both');
   });
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());

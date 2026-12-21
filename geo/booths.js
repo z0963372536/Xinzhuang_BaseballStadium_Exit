@@ -80,7 +80,9 @@ export function buildBooths(scene, materials) {
   );
 
   // 2. Information Desk (服務台) between 左2 and 左3 (bay 12, matching Photos ae83518a / b64e3081)
-  group.add(createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials));
+  const infoDesk = createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials);
+  group.add(infoDesk);
+  group.userData.serviceDeskAnchor = infoDesk.userData.serviceDeskAnchor;
 
   // 3. Taipei Fubon Bank ATM + Corridor + Folding Tables between 右2 and 右3 (bay 16, Photo 48abd54f)
   group.add(createRight23Bay(PILLAR_PAIRS[16], PILLAR_PAIRS[17], materials));
@@ -940,6 +942,12 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
 
   infoGroup.position.set(midX + nx * 1.15, 0, midZ + nz * 1.15);
   infoGroup.lookAt(midX - nx * 5, 0, midZ - nz * 5);
+  infoGroup.userData.serviceDeskAnchor = {
+    x: midX + nx * 2.25,
+    z: midZ + nz * 2.25,
+    lookX: midX - nx * 5,
+    lookZ: midZ - nz * 5,
+  };
 
   // Canvas texture for counter front ("台北富邦銀行 | ⓘ INFORMATION 服務台")
   const cCanvas = document.createElement('canvas');

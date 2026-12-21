@@ -3,19 +3,17 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PILLAR_PAIRS, setTrashCanColliders } from '../geo/layout.js';
 import { createNightAmbience } from './nightAudio.js';
 import { createLightShowFans } from './lightShowPhase1.js';
+import { createExtraAnomalies } from './extraAnomalies.js';
 
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
- * Supports:
- * - Mode A ('single'): Fixed Right wing (B1 -> B11)
- * - Mode C ('random_elevator'): Random Left (A1 -> A11) or Right (B1 -> B11) from home-plate elevator
  */
 export function createGameLoop({ scene, player, materials, groups, ui }) {
   const nightAmbience = createNightAmbience();
   const state = {
     phase: 'intro_walk', // 'intro_walk' | 'intro_panel' | 'intro_ding' | 'playing'
     introStep: 0,
-    mode: 'single', // 'single' (A: 單側模式) | 'both' (B: 雙側模式)
+    mode: 'both',
     activeWing: 'right', // 'right' | 'left'
     committedSide: null,
     pendingWingAnomaly: false,
@@ -231,6 +229,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       wrapper.visible = false;
       scene.add(wrapper);
       coachDancerGroup = wrapper;
+      extraAnomalies.setServiceDeskProto(root, shadowFigureMat);
     },
     undefined,
     () => {}
@@ -335,6 +334,13 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
   );
   scene.add(lightShowFans);
 
+  const extraAnomalies = createExtraAnomalies({
+    scene,
+    materials,
+    groups,
+    origEnvIntensity: scene.environmentIntensity,
+  });
+
   function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
     scene.traverse((obj) => {
       if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight || obj === lightShowFans) return;
@@ -378,6 +384,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     flyingBallsGroup.visible = false;
     lightShowFans.visible = false;
     if (lightShowFans.userData.resetVisuals) lightShowFans.userData.resetVisuals();
+    extraAnomalies.clear();
     if (groups.infield?.userData.netGroup) {
       groups.infield.userData.netGroup.visible = true;
     }
@@ -444,6 +451,12 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'dancing_coach',
       'trash_cans_outer',
       'net_gone_baseballs',
+      'extra_trash_can',
+      'service_desk_figure',
+      'outfield_light_tower_on',
+      'floor_pattern_blue',
+      'heavy_thunderstorm',
+      'burning_trash_can',
       ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
@@ -478,6 +491,18 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       activateNetGoneAnomaly();
     } else if (pick === 'blue_power_scoreboard') {
       activateScoreboardAnomaly();
+    } else if (pick === 'extra_trash_can') {
+      extraAnomalies.activateExtraTrashCan();
+    } else if (pick === 'service_desk_figure') {
+      extraAnomalies.activateServiceDeskFigure();
+    } else if (pick === 'outfield_light_tower_on') {
+      extraAnomalies.activateOutfieldTower();
+    } else if (pick === 'floor_pattern_blue') {
+      extraAnomalies.activateFloorBlue();
+    } else if (pick === 'heavy_thunderstorm') {
+      extraAnomalies.activateThunderstorm();
+    } else if (pick === 'burning_trash_can') {
+      extraAnomalies.activateBurningTrashCan();
     } else if (pick === 'light_show_phase1') {
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
@@ -517,8 +542,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       ui.inningBadge.textContent = `第 ${state.inning} 局 / 9 局`;
     }
     if (ui.modeBadge) {
-      ui.modeBadge.textContent =
-        state.mode === 'single' ? 'A：單側模式' : 'B：雙側模式';
+      ui.modeBadge.textContent = '雙側模式';
     }
   }
 
@@ -556,47 +580,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     if (state.hasAnomaly) {
       if (forcedPick) {
         spawnAnomaly(state.lastVisitedSide || 'right', forcedPick);
-      } else if (state.mode === 'single') {
-        // In Mode A, spawn center anomaly immediately or wait until player picks Left/Right to spawn on that wing
-        if (Math.random() < 0.35) {
-          const centerPool = [
-            'red_lights',
-            'flipped_signs',
-            'blue_power_scoreboard',
-            'trash_cans_outer',
-            'net_gone_baseballs',
-            ...(state.inning === 9 ? ['light_show_phase1'] : []),
-          ];
-          const pick = centerPool[Math.floor(Math.random() * centerPool.length)];
-          state.anomalyId = pick;
-          state.anomalyScope = 'center';
-          if (pick === 'red_lights') {
-            materials.lightStripMat.color.setHex(0xff1e2d);
-            groups.concourse?.userData.setCorridorRedMode?.(true);
-            anomalyPointLight.color.setHex(0xff2222);
-            anomalyPointLight.intensity = 14;
-            anomalyPointLight.distance = 26;
-            anomalyPointLight.position.set(0, 3.6, -15.5);
-            redCorridorPointLight.color.setHex(0xcc1111);
-            redCorridorPointLight.intensity = 12;
-            redCorridorPointLight.position.set(32, 3.6, -55);
-          } else if (pick === 'flipped_signs' && groups.pillars) {
-            groups.pillars.traverse((obj) => {
-              if (obj.userData.isSectionSign) obj.rotation.z = Math.PI;
-            });
-          } else if (pick === 'trash_cans_outer') {
-            activateTrashCanAnomaly();
-          } else if (pick === 'net_gone_baseballs') {
-            activateNetGoneAnomaly();
-          } else if (pick === 'blue_power_scoreboard') {
-            activateScoreboardAnomaly();
-          } else if (pick === 'light_show_phase1') {
-            cacheAndDimStadium(0.18, 0.075, 0.22);
-            lightShowFans.visible = true;
-          }
-        } else {
-          state.pendingWingAnomaly = true;
-        }
       } else {
         const spawnWing = Math.random() < 0.5 ? 'right' : 'left';
         spawnAnomaly(spawnWing);
@@ -719,8 +702,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     }
   }
 
-  function finishIntroWithMode(chosenMode) {
-    state.mode = chosenMode === 'both' || chosenMode === 'random_elevator' ? 'both' : 'single';
+  function finishIntroWithMode(_chosenMode) {
+    state.mode = 'both';
     if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
     if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
 
@@ -772,8 +755,8 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       setupRound(false, false, anomalyId);
       nightAmbience.start();
     },
-    setMode(newMode) {
-      state.mode = newMode === 'both' || newMode === 'random_elevator' ? 'both' : 'single';
+    setMode(_newMode) {
+      state.mode = 'both';
       if (randomizeCorridorLights) randomizeCorridorLights();
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
       if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
@@ -782,7 +765,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       state.phase = 'playing';
       setSubtitle('');
       setupRound(true);
-      showToast(state.mode === 'single' ? '已切換：A 單側模式' : '已切換：B 雙側模式');
+      showToast('已重置：雙側模式');
     },
     chooseIntroMode(mode) {
       finishIntroWithMode(mode);
@@ -969,6 +952,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (lightShowFans.visible && lightShowFans.userData.updateFans) {
         lightShowFans.userData.updateFans(nowSec);
       }
+      extraAnomalies.update(dt, nowSec, pos);
 
       // Animate flying baseballs thrown from the field toward the player when protective net disappears
       if (flyingBallsActive && flyingBalls.length > 0) {
@@ -993,38 +977,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       // Track which wing the player is exploring
       if (pos.x < -4.0) state.lastVisitedSide = 'left';
       else if (pos.x > 4.0) state.lastVisitedSide = 'right';
-
-      // In Mode A (single), committing to Left or Right closes the opposite side's barrier & blocks passage
-      if (state.mode === 'single') {
-        if (!state.committedSide && (pos.x < -4.5 || pos.x > 4.5)) {
-          state.committedSide = pos.x < 0 ? 'left' : 'right';
-          positionBarrier(state.committedSide === 'right' ? 'left' : 'right');
-          barrierGroup.visible = true;
-          if (state.pendingWingAnomaly) {
-            state.pendingWingAnomaly = false;
-            spawnAnomaly(state.committedSide);
-            updateHud();
-          }
-        }
-        if (state.committedSide) {
-          const pBar = state.committedSide === 'left' ? PILLAR_PAIRS[16] : PILLAR_PAIRS[13];
-          const btx = pBar.outer.x - pBar.inner.x;
-          const btz = pBar.outer.z - pBar.inner.z;
-          const bLen = Math.hypot(btx, btz) || 1;
-          let bnx = -btz / bLen;
-          let bnz = btx / bLen;
-          // Ensure normal points toward home plate (0, -16.2)
-          if (bnx * (0 - pBar.inner.x) + bnz * (-16.2 - pBar.inner.z) < 0) {
-            bnx = -bnx;
-            bnz = -bnz;
-          }
-          const d = (pos.x - pBar.inner.x) * bnx + (pos.z - pBar.inner.z) * bnz;
-          if (d < 0.55) {
-            pos.x += bnx * (0.55 - d);
-            pos.z += bnz * (0.55 - d);
-          }
-        }
-      }
 
       // Only arm the elevator turn-back trigger after the player has walked out into the main concourse (z < -14.5)
       if (!state.hasEnteredWing && pos.z < -14.5) {

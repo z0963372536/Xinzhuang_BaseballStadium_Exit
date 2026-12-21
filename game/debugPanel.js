@@ -7,6 +7,12 @@ const ANOMALY_OPTIONS = [
   { id: 'dancing_coach', label: '指導教練區黑影投手' },
   { id: 'trash_cans_outer', label: '垃圾桶移至外柱' },
   { id: 'net_gone_baseballs', label: '護網消失＋飛來棒球' },
+  { id: 'extra_trash_can', label: '垃圾桶多一個' },
+  { id: 'service_desk_figure', label: '服務台有人' },
+  { id: 'outfield_light_tower_on', label: '外野燈柱亮起' },
+  { id: 'floor_pattern_blue', label: '地板花色變異（藍格）' },
+  { id: 'heavy_thunderstorm', label: '大雷雨天氣' },
+  { id: 'burning_trash_can', label: '垃圾桶燒起來' },
   { id: 'light_show_phase1', label: '燈光秀' },
 ];
 

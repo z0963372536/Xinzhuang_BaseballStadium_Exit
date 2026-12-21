@@ -98,6 +98,8 @@ export function buildInfield(scene, materials) {
   const sbLegMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.6 });
   const towerPoleMat = new THREE.MeshStandardMaterial({ color: 0x767f8a, roughness: 0.5, metalness: 0.5 });
   const lightBankMat = new THREE.MeshBasicMaterial({ color: 0x3b4554 });
+  const outfieldLightTowers = [];
+  group.userData.outfieldLightTowers = outfieldLightTowers;
   for (const lt of [
     { x: -38, z: homeZ - 104, h: 32, w: 6.2, lh: 3.4 }, // Left main tower
     { x: 34, z: homeZ - 104, h: 32, w: 6.2, lh: 3.4 },  // Right main tower
@@ -114,6 +116,7 @@ export function buildInfield(scene, materials) {
     const bulbs = new THREE.Mesh(new THREE.PlaneGeometry(lt.w - 0.5, lt.lh - 0.4), lightBankMat);
     bulbs.position.set(0, 0, 0.38);
     head.add(bulbs);
+    outfieldLightTowers.push({ bulbs, origMat: lightBankMat, x: lt.x, y: fieldY + lt.h, z: lt.z });
   }
 
   // Center-field dark-green Batter's Eye (中外野打擊視覺區) + upper lattice frame
