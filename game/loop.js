@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PILLAR_PAIRS, setTrashCanColliders } from '../geo/layout.js';
 import { createNightAmbience } from './nightAudio.js';
+import { createLightShowFans } from './lightShowPhase1.js';
 
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
@@ -307,11 +308,44 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     flyingBallsGroup.visible = true;
   }
 
+  const lightShowFans = createLightShowFans(groups.infield?.userData.fanSeatAnchors || [], 200);
+  scene.add(lightShowFans);
+
+  function cacheAndDimStadium(envIntensity = 0.04) {
+    scene.traverse((obj) => {
+      if (obj === elevBeacon || obj === anomalyPointLight || obj === lightShowFans) return;
+      let p = obj.parent;
+      while (p) {
+        if (p === anomalyGroup) return;
+        p = p.parent;
+      }
+      obj.getWorldPosition(tmpLightPos);
+      const distToElev = Math.hypot(tmpLightPos.x, tmpLightPos.z - -7.4);
+      if (distToElev < 3.6) return;
+
+      if (obj.isLight) {
+        if (!savedLights.has(obj)) savedLights.set(obj, obj.intensity);
+        obj.intensity = obj.isAmbientLight || obj.isHemisphereLight ? 0.015 : 0;
+      } else if (obj.isMesh && obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0) {
+            if (!savedEmissives.has(m)) savedEmissives.set(m, m.emissiveIntensity);
+            m.emissiveIntensity = 0;
+          }
+        }
+      }
+    });
+    scene.environmentIntensity = envIntensity;
+    materials.lightStripMat.color.setHex(0x090b10);
+  }
+
   function clearAnomalies() {
     blackoutPending = false;
     coachDancerPending = false;
     flyingBallsActive = false;
     flyingBallsGroup.visible = false;
+    lightShowFans.visible = false;
     if (groups.infield?.userData.netGroup) {
       groups.infield.userData.netGroup.visible = true;
     }
@@ -376,6 +410,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       'dancing_coach',
       'trash_cans_outer',
       'net_gone_baseballs',
+      'light_show_phase1',
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
@@ -405,6 +440,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       activateNetGoneAnomaly();
     } else if (pick === 'blue_power_scoreboard') {
       activateScoreboardAnomaly();
+    } else if (pick === 'light_show_phase1') {
+      cacheAndDimStadium(0.03);
+      lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
@@ -489,6 +527,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             'blue_power_scoreboard',
             'trash_cans_outer',
             'net_gone_baseballs',
+            'light_show_phase1',
           ];
           const pick = centerPool[Math.floor(Math.random() * centerPool.length)];
           state.anomalyId = pick;
@@ -505,6 +544,9 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
             activateNetGoneAnomaly();
           } else if (pick === 'blue_power_scoreboard') {
             activateScoreboardAnomaly();
+          } else if (pick === 'light_show_phase1') {
+            cacheAndDimStadium(0.03);
+            lightShowFans.visible = true;
           }
         } else {
           state.pendingWingAnomaly = true;

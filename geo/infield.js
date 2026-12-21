@@ -240,6 +240,8 @@ export function buildInfield(scene, materials) {
   let bIdx = 0;
   let rIdx = 0;
   let gIdx = 0;
+  const fanSeatAnchors = [];
+  group.userData.fanSeatAnchors = fanSeatAnchors;
 
   const tiers = 18;
   const tierDepth = 0.56;
@@ -362,6 +364,9 @@ export function buildInfield(scene, materials) {
           redSeats.setMatrixAt(rIdx++, dummy.matrix);
         } else if (bIdx < totalBlue) {
           blueSeats.setMatrixAt(bIdx++, dummy.matrix);
+        }
+        if (r >= 2 && r <= 15 && i >= 3 && i <= 25 && (s + r) % 7 === 0) {
+          fanSeatAnchors.push({ x: sx, y: yPos + 0.14, z: sz, rotY: edgeAngle + Math.PI / 2 });
         }
       }
     }

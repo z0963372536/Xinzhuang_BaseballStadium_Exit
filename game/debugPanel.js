@@ -7,6 +7,7 @@ const ANOMALY_OPTIONS = [
   { id: 'dancing_coach', label: '指導教練區黑影投手' },
   { id: 'trash_cans_outer', label: '垃圾桶移至外柱' },
   { id: 'net_gone_baseballs', label: '護網消失＋飛來棒球' },
+  { id: 'light_show_phase1', label: '燈光秀（階段 1）' },
 ];
 
 const ANOMALY_NAME_MAP = Object.fromEntries(ANOMALY_OPTIONS.map((o) => [o.id, o.label]));
@@ -131,6 +132,10 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
         <span class="dbg-label">異常 ID</span>
         <span class="dbg-val" id="dbgAnomalyId">-</span>
       </div>
+      <div class="dbg-row">
+        <span class="dbg-label">FPS</span>
+        <span class="dbg-val" id="dbgFps">-</span>
+      </div>
       <hr style="border:none;border-top:1px solid rgba(148,163,184,0.18);margin:2px 0;" />
       <label class="dbg-label" for="dbgSelect">強制指定下一個事件</label>
       <select id="dbgSelect">
@@ -167,6 +172,7 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
   const isAnomalyEl = panel.querySelector('#dbgIsAnomaly');
   const anomalyNameEl = panel.querySelector('#dbgAnomalyName');
   const anomalyIdEl = panel.querySelector('#dbgAnomalyId');
+  const fpsEl = panel.querySelector('#dbgFps');
   const selectEl = panel.querySelector('#dbgSelect');
   const inningInputEl = panel.querySelector('#dbgInningInput');
   const applyBtn = panel.querySelector('#debugApplyBtn');
@@ -221,4 +227,18 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
 
   refresh();
   setInterval(refresh, 200);
+
+  let fpsFrames = 0;
+  let fpsLast = performance.now();
+  function trackFps(now) {
+    fpsFrames += 1;
+    if (now - fpsLast >= 500) {
+      const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+      fpsEl.textContent = `${fps}`;
+      fpsFrames = 0;
+      fpsLast = now;
+    }
+    requestAnimationFrame(trackFps);
+  }
+  requestAnimationFrame(trackFps);
 }
