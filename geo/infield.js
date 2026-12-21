@@ -393,11 +393,25 @@ export function buildInfield(scene, materials) {
 
       group.add(make3DQuad(p0Back, p1Back, p1Front, p0Front, deckUnderMat));
 
-      // Vertical front fascia beam with 3F Ribbon LED Display (Photo ef60faf2)
+      // Vertical front fascia beam with 3F Ribbon LED Display (continuous left-to-right UVs across ~3 bays per repeat)
       const fasciaH = 0.65;
       const f0Top = { x: p0Front.x, y: frontY + fasciaH, z: p0Front.z };
       const f1Top = { x: p1Front.x, y: frontY + fasciaH, z: p1Front.z };
-      group.add(make3DQuad(p0Front, p1Front, f1Top, f0Top, ledRibbonMat));
+      const ribPositions = new Float32Array([
+        p0Front.x, p0Front.y, p0Front.z,
+        p1Front.x, p1Front.y, p1Front.z,
+        f1Top.x, f1Top.y, f1Top.z,
+        f0Top.x, f0Top.y, f0Top.z,
+      ]);
+      const uRight = -(i * 0.34);
+      const uLeft = -((i + 1) * 0.34);
+      const ribUvs = new Float32Array([uRight, 0, uLeft, 0, uLeft, 1, uRight, 1]);
+      const ribGeo = new THREE.BufferGeometry();
+      ribGeo.setAttribute('position', new THREE.BufferAttribute(ribPositions, 3));
+      ribGeo.setAttribute('uv', new THREE.BufferAttribute(ribUvs, 2));
+      ribGeo.setIndex([0, 3, 1, 1, 3, 2]);
+      ribGeo.computeVertexNormals();
+      group.add(new THREE.Mesh(ribGeo, ledRibbonMat));
 
       // 3 longitudinal steel purlins under the 3F soffit
       for (const pFrac of [0.22, 0.52, 0.82]) {
