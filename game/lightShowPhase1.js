@@ -160,13 +160,46 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   cheerPoints.frustumCulled = false;
   group.add(cheerPoints);
 
-  // 3 additive spotlight glow patches sweeping smoothly across the infield grass (no real-time lights)
-  const fieldPatchSpecs = [
-    { color: 0x2563eb, size: 32, sx: 26, sz: 18, speedX: 0.72, speedZ: 0.54, phase: 0.0 },
-    { color: 0x38bdf8, size: 28, sx: 24, sz: 20, speedX: 0.65, speedZ: 0.48, phase: 2.1 },
-    { color: 0xf8fafc, size: 24, sx: 20, sz: 16, speedX: 0.84, speedZ: 0.62, phase: 4.2 },
+  // Ground spotlight glow patches (zero real-time lights, polygonOffset + depthWrite:false to prevent z-fighting)
+  const softSpotSpecs = [
+    { color: 0xf8fafc, w: 18, h: 14, baseX: -18, baseZ: -86, ampX: 8, ampZ: 6, speed: 0.48, phase: 0.0, converge: true },
+    { color: 0xa5f3fc, w: 20, h: 16, baseX: 18, baseZ: -88, ampX: 8, ampZ: 6, speed: 0.44, phase: 1.1, converge: true },
+    { color: 0xe0f2fe, w: 22, h: 18, baseX: -28, baseZ: -112, ampX: 10, ampZ: 8, speed: 0.36, phase: 2.2, converge: false },
+    { color: 0xbae6fd, w: 22, h: 18, baseX: 28, baseZ: -114, ampX: 10, ampZ: 8, speed: 0.38, phase: 3.1, converge: false },
+    { color: 0xf8fafc, w: 16, h: 14, baseX: 0, baseZ: -124, ampX: 12, ampZ: 6, speed: 0.42, phase: 4.0, converge: false },
+    { color: 0xa5f3fc, w: 18, h: 15, baseX: -10, baseZ: -74, ampX: 6, ampZ: 5, speed: 0.52, phase: 4.9, converge: false },
+    { color: 0xe0f2fe, w: 18, h: 15, baseX: 12, baseZ: -76, ampX: 6, ampZ: 5, speed: 0.5, phase: 5.6, converge: false },
+    { color: 0xbae6fd, w: 20, h: 16, baseX: 0, baseZ: -100, ampX: 9, ampZ: 7, speed: 0.4, phase: 1.8, converge: false },
   ];
-  const fieldPatches = fieldPatchSpecs.map((spec) => {
+  const softSpotPatches = softSpotSpecs.map((spec) => {
+    const pMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: spec.color,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(spec.w, spec.h), pMat);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(spec.baseX, -6.35, spec.baseZ);
+    patch.castShadow = false;
+    patch.receiveShadow = false;
+    group.add(patch);
+    return { mesh: patch, mat: pMat, spec };
+  });
+
+  // 5 elongated electric-blue / bright cyan-green sweeping streak patches
+  const sweepSpecs = [
+    { color: 0x2563eb, w: 9, h: 36, baseZ: -86, ampX: 32, ampZ: 10, rotY: 0.32, phase: 0.0 },
+    { color: 0x6ee7b7, w: 8, h: 34, baseZ: -92, ampX: 30, ampZ: 12, rotY: -0.35, phase: 1.3 },
+    { color: 0x38bdf8, w: 9, h: 38, baseZ: -104, ampX: 34, ampZ: 10, rotY: 0.26, phase: 2.6 },
+    { color: 0xa7f3d0, w: 7, h: 30, baseZ: -78, ampX: 24, ampZ: 8, rotY: -0.28, phase: 3.9 },
+    { color: 0x2563eb, w: 10, h: 36, baseZ: -116, ampX: 36, ampZ: 10, rotY: 0.4, phase: 5.1 },
+  ];
+  const sweepPatches = sweepSpecs.map((spec) => {
     const pMat = new THREE.MeshBasicMaterial({
       map: glowTex,
       color: spec.color,
@@ -174,10 +207,16 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       opacity: 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
     });
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(spec.size, spec.size), pMat);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(spec.w, spec.h), pMat);
+    patch.rotation.order = 'YXZ';
     patch.rotation.x = -Math.PI / 2;
-    patch.position.set(0, -6.36, -84);
+    patch.rotation.y = spec.rotY;
+    patch.position.set(0, -6.34, spec.baseZ);
+    patch.castShadow = false;
+    patch.receiveShadow = false;
     group.add(patch);
     return { mesh: patch, mat: pMat, spec };
   });
@@ -423,13 +462,46 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       ledRibbonMat.emissiveIntensity = ribInt;
     }
 
-    // Slow sweeping ground spotlight glow patches on the infield grass
-    for (const fp of fieldPatches) {
-      const { spec } = fp;
-      fp.mesh.position.x = Math.sin(nowSec * spec.speedX + spec.phase) * spec.sx;
-      fp.mesh.position.z = -84 + Math.cos(nowSec * spec.speedZ + spec.phase) * spec.sz;
-      const glowPulse = 0.5 + 0.5 * Math.sin(nowSec * 3.2 + spec.phase);
-      fp.mat.opacity = 0.14 + glowPulse * 0.22;
+    // Synced ground spotlight & sweep patches across grass and dirt (Stage A: slow drift, B: fast sweep, C: climax converge)
+    const isPhaseB = cycleT >= 7.0 && cycleT < 11.0;
+    const isPhaseC = cycleT >= 11.0;
+    const cFade = isPhaseC
+      ? (cycleT - 11.0 < 1.2 ? 1.0 : Math.max(0, 1 - (cycleT - 12.2) / 0.8))
+      : 0;
+    const convergeT = cFade * cFade * (3 - 2 * cFade);
+
+    for (const sp of softSpotPatches) {
+      const { spec } = sp;
+      const driftX = spec.baseX + Math.sin(nowSec * spec.speed + spec.phase) * spec.ampX;
+      const driftZ = spec.baseZ + Math.cos(nowSec * spec.speed * 0.85 + spec.phase) * spec.ampZ;
+      if (spec.converge && convergeT > 0) {
+        // Converge smoothly toward pitcher's mound (0, -80.4) during Stage C climax
+        sp.mesh.position.x = THREE.MathUtils.lerp(driftX, 0, convergeT * 0.85);
+        sp.mesh.position.z = THREE.MathUtils.lerp(driftZ, -80.4, convergeT * 0.85);
+      } else {
+        sp.mesh.position.x = driftX;
+        sp.mesh.position.z = driftZ;
+      }
+      const breath = 0.5 + 0.5 * Math.sin(nowSec * (isPhaseB ? 5.2 : 1.8) + spec.phase);
+      sp.mat.opacity = isPhaseC
+        ? 0.24 + convergeT * 0.36
+        : isPhaseB
+          ? 0.14 + breath * 0.26
+          : 0.16 + breath * 0.18;
+    }
+
+    const sweepRate = isPhaseB ? 1.85 : isPhaseC ? 1.4 : 0.65;
+    for (const sw of sweepPatches) {
+      const { spec } = sw;
+      sw.mesh.position.x = Math.sin(nowSec * sweepRate + spec.phase) * spec.ampX;
+      sw.mesh.position.z = spec.baseZ + Math.cos(nowSec * sweepRate * 0.7 + spec.phase) * spec.ampZ;
+      const pulseRate = isPhaseB ? 7.5 : 2.6;
+      const swPulse = 0.5 + 0.5 * Math.sin(nowSec * pulseRate + spec.phase * 1.4);
+      sw.mat.opacity = isPhaseC
+        ? 0.26 + convergeT * 0.34
+        : isPhaseB
+          ? 0.18 + swPulse * 0.34
+          : 0.10 + swPulse * 0.16;
     }
   };
 
