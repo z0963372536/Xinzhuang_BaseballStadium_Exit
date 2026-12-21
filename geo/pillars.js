@@ -16,6 +16,8 @@ export function buildPillars(scene, materials) {
 
   const pillarMat = materials.pillarPaintMat || materials.concreteMat;
   const trashCanPlacements = [];
+  const evenPillarSlots = [];
+  group.userData.evenPillarSlots = evenPillarSlots;
   for (let i = 0; i < PILLAR_PAIRS.length; i++) {
     const p = PILLAR_PAIRS[i];
     const pAngle = Math.atan2(p.outer.x - p.inner.x, p.outer.z - p.inner.z);
@@ -104,8 +106,6 @@ export function buildPillars(scene, materials) {
   // Load CC-BY trash can model (YuryMisiyuk) and place at qualifying section pillars
   const trashCanEntries = [];
   group.userData.trashCanEntries = trashCanEntries;
-  const evenPillarSlots = [];
-  group.userData.evenPillarSlots = evenPillarSlots;
   if (trashCanPlacements.length > 0) {
     setTrashCanColliders(trashCanPlacements);
     new GLTFLoader().load(
