@@ -85,6 +85,20 @@ async function init() {
     0.1,
     420
   );
+  let portraitTargetHFov = 78;
+  function updateCameraFov() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.aspect = aspect;
+    if (aspect < 1) {
+      const halfRad = (portraitTargetHFov * Math.PI) / 360;
+      const vFov = (2 * Math.atan(Math.tan(halfRad) / aspect) * 180) / Math.PI;
+      camera.fov = Math.min(118, Math.max(68, vFov));
+    } else {
+      camera.fov = 68;
+    }
+    camera.updateProjectionMatrix();
+  }
+  updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
   const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, 0.09);
@@ -276,8 +290,7 @@ async function init() {
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
 
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    updateCameraFov();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
@@ -299,7 +312,13 @@ async function init() {
 
   if (import.meta.env.DEV) {
     import('./game/debugPanel.js').then(({ mountDebugPanel }) => {
-      mountDebugPanel(gameLoop);
+      mountDebugPanel(gameLoop, {
+        getPortraitHFov: () => portraitTargetHFov,
+        setPortraitHFov: (v) => {
+          portraitTargetHFov = v;
+          updateCameraFov();
+        },
+      });
     });
   }
 

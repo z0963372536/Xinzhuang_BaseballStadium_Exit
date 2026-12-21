@@ -15,7 +15,7 @@ const ANOMALY_NAME_MAP = Object.fromEntries(ANOMALY_OPTIONS.map((o) => [o.id, o.
  * Mounts a collapsible local-only Debug Mode floating panel.
  * Dynamically imported exclusively when `import.meta.env.DEV` is true.
  */
-export function mountDebugPanel(gameLoop) {
+export function mountDebugPanel(gameLoop, cameraDebug) {
   if (!import.meta.env.DEV) return;
 
   const style = document.createElement('style');
@@ -147,6 +147,11 @@ export function mountDebugPanel(gameLoop) {
         <span class="dbg-val" id="dbgMarqueeScaleVal">0.72</span>
       </div>
       <input id="dbgMarqueeScale" type="range" min="0.45" max="1.20" step="0.02" value="0.72" style="padding:0;" />
+      <div class="dbg-row" style="align-items:center;">
+        <label class="dbg-label" for="dbgPortraitFov">手機直式水平 FOV</label>
+        <span class="dbg-val" id="dbgPortraitFovVal">78°</span>
+      </div>
+      <input id="dbgPortraitFov" type="range" min="55" max="100" step="1" value="78" style="padding:0;" />
     </div>
   `;
 
@@ -167,12 +172,25 @@ export function mountDebugPanel(gameLoop) {
   const applyBtn = panel.querySelector('#debugApplyBtn');
   const marqueeSlider = panel.querySelector('#dbgMarqueeScale');
   const marqueeValEl = panel.querySelector('#dbgMarqueeScaleVal');
+  const portraitFovSlider = panel.querySelector('#dbgPortraitFov');
+  const portraitFovValEl = panel.querySelector('#dbgPortraitFovVal');
 
   marqueeSlider.addEventListener('input', () => {
     const v = parseFloat(marqueeSlider.value);
     marqueeValEl.textContent = v.toFixed(2);
     gameLoop.setMarqueeScale(v);
   });
+
+  if (cameraDebug) {
+    const initFov = cameraDebug.getPortraitHFov();
+    portraitFovSlider.value = String(initFov);
+    portraitFovValEl.textContent = `${initFov}°`;
+    portraitFovSlider.addEventListener('input', () => {
+      const v = parseFloat(portraitFovSlider.value);
+      portraitFovValEl.textContent = `${v}°`;
+      cameraDebug.setPortraitHFov(v);
+    });
+  }
 
   header.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');
