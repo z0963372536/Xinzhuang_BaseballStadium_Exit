@@ -507,6 +507,72 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   });
   let lastSbDraw = -1;
 
+  // Light Show BGM (./assets/lightsohw.mp3) with fade-in/out & mobile autoplay fallback
+  const lightShowAudio = new Audio('./assets/lightsohw.mp3');
+  lightShowAudio.loop = true;
+  lightShowAudio.preload = 'auto';
+  lightShowAudio.volume = 0;
+  const TARGET_BGM_VOLUME = 0.7;
+  let audioWanted = false;
+  let fadeOutTimer = null;
+
+  function unlockAndPlayBgm() {
+    if (!audioWanted) return;
+    if (lightShowAudio.paused) {
+      lightShowAudio.play().catch(() => {
+        // Blocked by mobile/browser autoplay policy; next user interaction will retry
+      });
+    }
+  }
+
+  window.addEventListener('pointerdown', unlockAndPlayBgm, { passive: true });
+  window.addEventListener('touchstart', unlockAndPlayBgm, { passive: true });
+  window.addEventListener('keydown', unlockAndPlayBgm, { passive: true });
+
+  function startLightShowAudio() {
+    if (fadeOutTimer !== null) {
+      clearInterval(fadeOutTimer);
+      fadeOutTimer = null;
+    }
+    if (!audioWanted) {
+      audioWanted = true;
+      lightShowAudio.volume = 0;
+      lightShowAudio.currentTime = 0;
+      unlockAndPlayBgm();
+    }
+  }
+
+  function stopLightShowAudio() {
+    audioWanted = false;
+    if (fadeOutTimer !== null) {
+      clearInterval(fadeOutTimer);
+      fadeOutTimer = null;
+    }
+    if (lightShowAudio.paused || lightShowAudio.volume <= 0.02) {
+      lightShowAudio.pause();
+      lightShowAudio.currentTime = 0;
+      lightShowAudio.volume = 0;
+      return;
+    }
+    fadeOutTimer = setInterval(() => {
+      if (audioWanted) {
+        clearInterval(fadeOutTimer);
+        fadeOutTimer = null;
+        return;
+      }
+      const nextVol = lightShowAudio.volume - 0.1;
+      if (nextVol <= 0.02) {
+        clearInterval(fadeOutTimer);
+        fadeOutTimer = null;
+        lightShowAudio.pause();
+        lightShowAudio.currentTime = 0;
+        lightShowAudio.volume = 0;
+      } else {
+        lightShowAudio.volume = nextVol;
+      }
+    }, 35);
+  }
+
   function drawRightScoreboard(nowSec, _cycleT) {
     const W = 512;
     const H = 256;
@@ -756,6 +822,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     if (leftSbMesh && origLeftSbMat) {
       leftSbMesh.material = origLeftSbMat;
     }
+    stopLightShowAudio();
     for (const entry of canopyBayMats) {
       entry.mat.color.setHex(0x6b7d9c);
       entry.mat.emissive.setHex(0x16294d);
@@ -964,6 +1031,12 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         : isPhaseB
           ? b.baseOpacity + bPulse * (b.peakOpacity - b.baseOpacity)
           : 0.15 + bPulse * (b.baseOpacity - 0.11);
+    }
+
+    // BGM start + smooth fade-in to TARGET_BGM_VOLUME
+    if (!audioWanted) startLightShowAudio();
+    if (audioWanted && !lightShowAudio.paused && lightShowAudio.volume < TARGET_BGM_VOLUME) {
+      lightShowAudio.volume = Math.min(TARGET_BGM_VOLUME, lightShowAudio.volume + dt * 0.7);
     }
 
     // Throttled (~22 FPS) right outfield scoreboard CanvasTexture update
