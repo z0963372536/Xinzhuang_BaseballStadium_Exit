@@ -250,30 +250,33 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   rCtx.fillStyle = rGrad;
   rCtx.fillRect(0, 0, 2048, 128);
 
-  // Diagonal & horizontal cyan-white speed streaks
-  for (let s = 0; s < 24; s++) {
-    const sy = 10 + ((s * 23) % 108);
-    const sx = (s * 137) % 1880;
-    const sw = 120 + (s % 4) * 70;
-    rCtx.strokeStyle = s % 2 === 0 ? 'rgba(186, 230, 253, 0.50)' : 'rgba(255, 255, 255, 0.36)';
-    rCtx.lineWidth = 2.5 + (s % 3);
-    rCtx.beginPath();
-    rCtx.moveTo(sx, sy);
-    rCtx.lineTo(sx + sw, sy - 12);
-    rCtx.stroke();
+  // 3 sleek horizontal "head-bright, tail-fade" laser beams (~8%-11% of 128px height)
+  const laserBeams = [
+    { x: 140, y: 18, len: 520, h: 10 },
+    { x: 860, y: 60, len: 620, h: 13 },
+    { x: 1380, y: 98, len: 480, h: 10 },
+  ];
+  for (const lb of laserBeams) {
+    const lGrad = rCtx.createLinearGradient(lb.x, 0, lb.x + lb.len, 0);
+    lGrad.addColorStop(0.0, 'rgba(56, 189, 248, 0.0)');
+    lGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.28)');
+    lGrad.addColorStop(0.85, 'rgba(186, 230, 253, 0.82)');
+    lGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.96)');
+    rCtx.fillStyle = lGrad;
+    rCtx.fillRect(lb.x, lb.y, lb.len, lb.h);
   }
 
-  // Large bold italic white number & name (~78% of 128px height) with dark outline + electric-blue glow
-  rCtx.font = 'italic 900 96px "Noto Sans TC", Arial, sans-serif';
+  // Sharp bold italic white number & name (~75% of 128px height) with restrained glow
+  rCtx.font = 'italic 900 94px "Noto Sans TC", Arial, sans-serif';
   rCtx.textAlign = 'center';
   rCtx.textBaseline = 'middle';
-  rCtx.shadowColor = '#38bdf8';
-  rCtx.shadowBlur = 18;
-  rCtx.lineWidth = 7;
+  rCtx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+  rCtx.shadowBlur = 6;
+  rCtx.lineWidth = 4;
   rCtx.strokeStyle = '#071430';
-  rCtx.strokeText('60   TSENG JYUN-YUE', 1024, 66);
+  rCtx.strokeText('60   TSENG JYUN-YUE', 1024, 65);
   rCtx.fillStyle = '#ffffff';
-  rCtx.fillText('60   TSENG JYUN-YUE', 1024, 66);
+  rCtx.fillText('60   TSENG JYUN-YUE', 1024, 65);
   rCtx.shadowBlur = 0;
 
   const ribbonTex = new THREE.CanvasTexture(ribCanvas);
@@ -364,7 +367,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       }
       const ribWave = 0.5 + 0.5 * Math.sin(cycleT * 2.2);
       ribScrollSpeed = 0.22;
-      ribInt = 1.45 + ribWave * 0.65;
+      ribInt = 1.15 + ribWave * 0.45;
     } else if (cycleT < 11.0) {
       // Phase B: Fast crisp alternating two-color pulse (every bay alternates blue & white)
       const bTime = cycleT - 7.0;
@@ -383,7 +386,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         }
       }
       ribScrollSpeed = 0.42;
-      ribInt = 1.55 + sharpOn * 0.95;
+      ribInt = 1.2 + sharpOn * 0.55;
     } else {
       // Phase C: Full-bright climax hold (1.2s) then smooth fade-down (0.8s) into Phase A
       const cTime = cycleT - 11.0;
@@ -400,7 +403,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         }
       }
       ribScrollSpeed = 0.22 + smoothFade * 0.44;
-      ribInt = 1.45 + smoothFade * 1.35;
+      ribInt = 1.15 + smoothFade * 0.7;
     }
 
     if (fixtureBarMesh && fixtureBarMesh.instanceColor) {
