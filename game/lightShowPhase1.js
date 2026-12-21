@@ -10,7 +10,23 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const group = new THREE.Group();
   group.visible = false;
 
-  const count = Math.min(targetCount, seatAnchors.length);
+  const upperAnchors = stadiumHooks.upperFanSeatAnchors || [];
+  const lowerCount = Math.min(targetCount, seatAnchors.length);
+  const upperCount = Math.min(420, upperAnchors.length);
+  const selectedAnchors = [];
+  if (lowerCount > 0) {
+    const stride = seatAnchors.length / lowerCount;
+    for (let i = 0; i < lowerCount; i++) {
+      selectedAnchors.push(seatAnchors[Math.min(seatAnchors.length - 1, Math.floor(i * stride))]);
+    }
+  }
+  if (upperCount > 0) {
+    const uStride = upperAnchors.length / upperCount;
+    for (let i = 0; i < upperCount; i++) {
+      selectedAnchors.push(upperAnchors[Math.min(upperAnchors.length - 1, Math.floor(i * uStride))]);
+    }
+  }
+  const count = selectedAnchors.length;
   if (count <= 0) return group;
 
   // Low-poly torso/shoulders + low-poly head sphere
@@ -73,9 +89,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const fans = [];
 
   const dummy = new THREE.Object3D();
-  const stride = seatAnchors.length / count;
   for (let i = 0; i < count; i++) {
-    const anchor = seatAnchors[Math.min(seatAnchors.length - 1, Math.floor(i * stride))];
+    const anchor = selectedAnchors[i];
     const hScale = 0.92 + Math.random() * 0.2;
     const baseY = anchor.y + 0.04;
     const rotY = anchor.rotY + (Math.random() - 0.5) * 0.18;
@@ -159,6 +174,64 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const cheerPoints = new THREE.Points(ptGeo, ptMat);
   cheerPoints.frustumCulled = false;
   group.add(cheerPoints);
+
+  // Outfield light sea: pure Points (no body meshes for far-field performance)
+  const outfieldAnchors = stadiumHooks.outfieldLightAnchors || [];
+  const outCount = outfieldAnchors.length;
+  const outPositions = new Float32Array(outCount * 3);
+  const outColors = new Float32Array(outCount * 3);
+  const outFans = [];
+  for (let i = 0; i < outCount; i++) {
+    const a = outfieldAnchors[i];
+    const rotY = a.rotY + (Math.random() - 0.5) * 0.18;
+    const rightX = Math.cos(rotY);
+    const rightZ = -Math.sin(rotY);
+    const shoulderY = a.y + 0.56;
+    const speed = 2.6 + Math.random() * 0.9;
+    const armLength = 0.44 + Math.random() * 0.18;
+    const phase = Math.random() * Math.PI * 2;
+    const lCol = lightPalette[Math.floor(Math.random() * lightPalette.length)];
+    outPositions[i * 3] = a.x;
+    outPositions[i * 3 + 1] = shoulderY + armLength;
+    outPositions[i * 3 + 2] = a.z;
+    outColors[i * 3] = lCol.r;
+    outColors[i * 3 + 1] = lCol.g;
+    outColors[i * 3 + 2] = lCol.b;
+    outFans.push({
+      shoulderX: a.x,
+      shoulderY,
+      shoulderZ: a.z,
+      rightX,
+      rightZ,
+      speed,
+      armLength,
+      phase,
+      r: lCol.r,
+      g: lCol.g,
+      b: lCol.b,
+    });
+  }
+  let outPosAttr = null;
+  let outColAttr = null;
+  if (outCount > 0) {
+    const outGeo = new THREE.BufferGeometry();
+    outPosAttr = new THREE.BufferAttribute(outPositions, 3);
+    outColAttr = new THREE.BufferAttribute(outColors, 3);
+    outGeo.setAttribute('position', outPosAttr);
+    outGeo.setAttribute('color', outColAttr);
+    const outMat = new THREE.PointsMaterial({
+      size: 1.15,
+      map: glowTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const outfieldPoints = new THREE.Points(outGeo, outMat);
+    outfieldPoints.frustumCulled = false;
+    group.add(outfieldPoints);
+  }
 
   // Ground spotlight glow patches (zero real-time lights, polygonOffset + depthWrite:false to prevent z-fighting)
   const softSpotSpecs = [
@@ -472,6 +545,25 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     headMesh.instanceMatrix.needsUpdate = true;
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;
+
+    if (outCount > 0) {
+      for (let i = 0; i < outCount; i++) {
+        const f = outFans[i];
+        const theta = Math.sin(nowSec * f.speed + f.phase) * maxAngle;
+        const arcX = Math.sin(theta) * f.armLength;
+        const arcY = Math.cos(theta) * f.armLength;
+        outPositions[i * 3] = f.shoulderX + f.rightX * arcX;
+        outPositions[i * 3 + 1] = f.shoulderY + arcY;
+        outPositions[i * 3 + 2] = f.shoulderZ + f.rightZ * arcX;
+
+        const twinkle = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(nowSec * 5.8 + f.phase * 2.3));
+        outColors[i * 3] = f.r * twinkle;
+        outColors[i * 3 + 1] = f.g * twinkle;
+        outColors[i * 3 + 2] = f.b * twinkle;
+      }
+      outPosAttr.needsUpdate = true;
+      outColAttr.needsUpdate = true;
+    }
 
     // 3-stage light show cycle (13s total):
     // A (0-7s): slow breathing wave; B (7-11s): fast alternating chase; C (11-13s): full-bright climax -> smooth fade

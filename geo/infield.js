@@ -245,6 +245,10 @@ export function buildInfield(scene, materials) {
   let gIdx = 0;
   const fanSeatAnchors = [];
   group.userData.fanSeatAnchors = fanSeatAnchors;
+  const upperFanSeatAnchors = [];
+  group.userData.upperFanSeatAnchors = upperFanSeatAnchors;
+  const outfieldLightAnchors = [];
+  group.userData.outfieldLightAnchors = outfieldLightAnchors;
 
   const tiers = 18;
   const tierDepth = 0.56;
@@ -462,6 +466,7 @@ export function buildInfield(scene, materials) {
           if (bIdx < totalBlue) {
             blueSeats.setMatrixAt(bIdx++, dummy.matrix);
           }
+          upperFanSeatAnchors.push({ x: sx, y: uY + 0.14, z: sz, rotY: edgeAngle + Math.PI / 2 });
         }
       }
     }
@@ -834,6 +839,12 @@ export function buildInfield(scene, materials) {
           if (bIdx < totalBlue) {
             blueSeats.setMatrixAt(bIdx++, dummy.matrix);
           }
+          outfieldLightAnchors.push({
+            x: Math.sin(sa) * rad,
+            y: yPos + 0.34,
+            z: homeZ - Math.cos(sa) * rad,
+            rotY: -sa,
+          });
         }
       }
     }
