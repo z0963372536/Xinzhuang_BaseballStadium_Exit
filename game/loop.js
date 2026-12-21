@@ -911,6 +911,10 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
         coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
       }
 
+      if (lightShowFans.visible && lightShowFans.userData.updateFans) {
+        lightShowFans.userData.updateFans(nowSec);
+      }
+
       // Animate flying baseballs thrown from the field toward the player when protective net disappears
       if (flyingBallsActive && flyingBalls.length > 0) {
         for (const b of flyingBalls) {
