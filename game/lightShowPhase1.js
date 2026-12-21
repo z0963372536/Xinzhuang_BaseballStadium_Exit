@@ -491,10 +491,129 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   let ribbonApplied = false;
   let prevNowSec = null;
 
+  // Outfield right scoreboard 512x256 dynamic CanvasTexture ("60 TSENG JYUN-YUE", throttled ~22 FPS)
+  const rightSbMesh = stadiumHooks.rightScoreboardMesh || null;
+  const origRightSbMat = rightSbMesh ? rightSbMesh.material : null;
+  const sbCanvas = document.createElement('canvas');
+  sbCanvas.width = 512;
+  sbCanvas.height = 256;
+  const sbCtx = sbCanvas.getContext('2d');
+  const sbTex = new THREE.CanvasTexture(sbCanvas);
+  sbTex.colorSpace = THREE.SRGBColorSpace;
+  const sbAnimMat = new THREE.MeshBasicMaterial({ map: sbTex });
+  let lastSbDraw = -1;
+
+  function drawRightScoreboard(nowSec, cycleT) {
+    const W = 512;
+    const H = 256;
+    const isB = cycleT >= 7.0 && cycleT < 11.0;
+    const isC = cycleT >= 11.0;
+
+    // 1. Dynamic royal-blue -> electric-blue gradient background
+    const shift = 0.5 + 0.5 * Math.sin(nowSec * (isB ? 3.4 : 1.1));
+    const bg = sbCtx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0.0, '#041234');
+    bg.addColorStop(0.35 + shift * 0.25, isB ? '#0c4ab8' : '#0a368a');
+    bg.addColorStop(1.0, isC ? '#1d9bf0' : '#07245e');
+    sbCtx.fillStyle = bg;
+    sbCtx.fillRect(0, 0, W, H);
+
+    // 2. Sleek cyan-white speed streaks flying left-to-right
+    const streakSpeed = isB ? 520 : isC ? 640 : 240;
+    const streaks = [
+      { y: 34, h: 6, len: 220, offset: 0 },
+      { y: 82, h: 4, len: 170, offset: 180 },
+      { y: 178, h: 5, len: 240, offset: 90 },
+      { y: 222, h: 4, len: 190, offset: 310 },
+    ];
+    for (const st of streaks) {
+      const headX = ((nowSec * streakSpeed + st.offset) % (W + st.len)) - 40;
+      const tailX = headX - st.len;
+      const lg = sbCtx.createLinearGradient(tailX, st.y, headX, st.y);
+      lg.addColorStop(0.0, 'rgba(56, 189, 248, 0.0)');
+      lg.addColorStop(0.75, 'rgba(56, 189, 248, 0.45)');
+      lg.addColorStop(1.0, 'rgba(240, 249, 255, 0.95)');
+      sbCtx.fillStyle = lg;
+      sbCtx.fillRect(tailX, st.y, st.len, st.h);
+    }
+
+    // 3. Stage-synced text: "60" + "TSENG JYUN-YUE"
+    let textScale = 1.0;
+    let textAlpha = 1.0;
+    let mainColor = '#ffffff';
+    let glowColor = 'rgba(56, 189, 248, 0.85)';
+
+    if (!isB && !isC) {
+      // Phase A (0..7s): fade in & slow zoom-in + crisp sheen
+      const tA = Math.min(1, cycleT / 7.0);
+      textAlpha = Math.min(1, cycleT / 0.9);
+      textScale = 0.88 + 0.14 * tA;
+    } else if (isB) {
+      // Phase B (7..11s): beat pulse + blue/white alternation
+      const bTime = cycleT - 7.0;
+      const pulse = Math.sin(bTime * 14.0);
+      textScale = 1.0 + 0.07 * pulse;
+      const altWhite = Math.floor(bTime * 4.5) % 2 === 0;
+      mainColor = altWhite ? '#ffffff' : '#7dd3fc';
+      glowColor = altWhite ? 'rgba(186, 230, 253, 0.95)' : 'rgba(14, 165, 233, 0.95)';
+    } else {
+      // Phase C (11..13s): brief white flash then peak bright -> smooth fade
+      const cTime = cycleT - 11.0;
+      const flash = cTime < 0.25 ? 1.0 - cTime / 0.25 : 0;
+      if (flash > 0) {
+        sbCtx.fillStyle = `rgba(255, 255, 255, ${flash * 0.55})`;
+        sbCtx.fillRect(0, 0, W, H);
+      }
+      textScale = 1.08;
+      textAlpha = cTime < 1.2 ? 1.0 : Math.max(0.85, 1.0 - (cTime - 1.2) * 0.18);
+      glowColor = 'rgba(224, 242, 254, 1.0)';
+    }
+
+    sbCtx.save();
+    sbCtx.globalAlpha = textAlpha;
+    sbCtx.translate(W * 0.5, H * 0.44);
+    sbCtx.scale(textScale, textScale);
+    sbCtx.textAlign = 'center';
+    sbCtx.textBaseline = 'middle';
+
+    sbCtx.shadowColor = glowColor;
+    sbCtx.shadowBlur = isC ? 18 : 10;
+    sbCtx.font = 'italic 900 128px "Noto Sans TC", Arial, sans-serif';
+    sbCtx.lineWidth = 5;
+    sbCtx.strokeStyle = '#061538';
+    sbCtx.strokeText('60', 0, -10);
+    sbCtx.fillStyle = mainColor;
+    sbCtx.fillText('60', 0, -10);
+
+    sbCtx.shadowBlur = isC ? 12 : 6;
+    sbCtx.font = 'italic 800 34px "Noto Sans TC", Arial, sans-serif';
+    sbCtx.lineWidth = 3;
+    sbCtx.strokeText('TSENG JYUN-YUE', 0, 74);
+    sbCtx.fillStyle = '#f0f9ff';
+    sbCtx.fillText('TSENG JYUN-YUE', 0, 74);
+
+    // Phase A diagonal sheen sweep across text
+    if (!isB && !isC) {
+      const sheenX = ((cycleT * 190) % (W + 180)) - W * 0.5 - 90;
+      const sg = sbCtx.createLinearGradient(sheenX - 35, -90, sheenX + 35, 95);
+      sg.addColorStop(0.0, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+      sg.addColorStop(1.0, 'rgba(255,255,255,0)');
+      sbCtx.fillStyle = sg;
+      sbCtx.fillRect(sheenX - 45, -95, 90, 195);
+    }
+    sbCtx.restore();
+    sbTex.needsUpdate = true;
+  }
+
   group.userData.resetVisuals = () => {
     ribbonApplied = false;
     prevNowSec = null;
+    lastSbDraw = -1;
     ribbonTex.offset.x = 0;
+    if (rightSbMesh && origRightSbMat) {
+      rightSbMesh.material = origRightSbMat;
+    }
     for (const entry of canopyBayMats) {
       entry.mat.color.setHex(0x6b7d9c);
       entry.mat.emissive.setHex(0x16294d);
@@ -703,6 +822,19 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         : isPhaseB
           ? b.baseOpacity + bPulse * (b.peakOpacity - b.baseOpacity)
           : 0.15 + bPulse * (b.baseOpacity - 0.11);
+    }
+
+    // Throttled (~22 FPS) right outfield scoreboard CanvasTexture update
+    if (rightSbMesh) {
+      if (rightSbMesh.material !== sbAnimMat) {
+        rightSbMesh.material = sbAnimMat;
+        rightSbMesh.castShadow = false;
+        rightSbMesh.receiveShadow = false;
+      }
+      if (lastSbDraw < 0 || nowSec - lastSbDraw >= 0.045) {
+        lastSbDraw = nowSec;
+        drawRightScoreboard(nowSec, cycleT);
+      }
     }
   };
 
