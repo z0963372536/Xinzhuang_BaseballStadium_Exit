@@ -365,7 +365,7 @@ export function buildInfield(scene, materials) {
         } else if (bIdx < totalBlue) {
           blueSeats.setMatrixAt(bIdx++, dummy.matrix);
         }
-        if (r >= 2 && r <= 15 && i >= 3 && i <= 25 && (s + r) % 7 === 0) {
+        if (r >= 1 && r <= 16 && i >= 2 && i <= 26 && (s + r * 2) % 4 !== 0) {
           fanSeatAnchors.push({ x: sx, y: yPos + 0.14, z: sz, rotY: edgeAngle + Math.PI / 2 });
         }
       }

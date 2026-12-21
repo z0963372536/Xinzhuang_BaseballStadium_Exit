@@ -308,7 +308,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     flyingBallsGroup.visible = true;
   }
 
-  const lightShowFans = createLightShowFans(groups.infield?.userData.fanSeatAnchors || [], 200);
+  const lightShowFans = createLightShowFans(groups.infield?.userData.fanSeatAnchors || [], 750);
   scene.add(lightShowFans);
 
   function cacheAndDimStadium(envIntensity = 0.04) {
@@ -316,7 +316,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       if (obj === elevBeacon || obj === anomalyPointLight || obj === lightShowFans) return;
       let p = obj.parent;
       while (p) {
-        if (p === anomalyGroup) return;
+        if (p === anomalyGroup || p === lightShowFans) return;
         p = p.parent;
       }
       obj.getWorldPosition(tmpLightPos);
