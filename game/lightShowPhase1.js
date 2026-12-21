@@ -503,106 +503,201 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const sbAnimMat = new THREE.MeshBasicMaterial({ map: sbTex });
   let lastSbDraw = -1;
 
-  function drawRightScoreboard(nowSec, cycleT) {
+  function drawRightScoreboard(nowSec, _cycleT) {
     const W = 512;
     const H = 256;
-    const isB = cycleT >= 7.0 && cycleT < 11.0;
-    const isC = cycleT >= 11.0;
+    const sbT = nowSec % 9.0;
 
-    // 1. Dynamic royal-blue -> electric-blue gradient background
-    const shift = 0.5 + 0.5 * Math.sin(nowSec * (isB ? 3.4 : 1.1));
-    const bg = sbCtx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0.0, '#041234');
-    bg.addColorStop(0.35 + shift * 0.25, isB ? '#0c4ab8' : '#0a368a');
-    bg.addColorStop(1.0, isC ? '#1d9bf0' : '#07245e');
-    sbCtx.fillStyle = bg;
-    sbCtx.fillRect(0, 0, W, H);
+    if (sbT < 2.5) {
+      // Stage 1 (0.0..2.5s): Deep royal blue + top/bottom scrolling cyan-blue "TSENG JYUN-YUE" + giant sharp white "60" in front
+      const bg = sbCtx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0.0, '#041234');
+      bg.addColorStop(0.5, '#0a2f7a');
+      bg.addColorStop(1.0, '#041234');
+      sbCtx.fillStyle = bg;
+      sbCtx.fillRect(0, 0, W, H);
 
-    // 2. Sleek cyan-white speed streaks flying left-to-right
-    const streakSpeed = isB ? 520 : isC ? 640 : 240;
-    const streaks = [
-      { y: 34, h: 6, len: 220, offset: 0 },
-      { y: 82, h: 4, len: 170, offset: 180 },
-      { y: 178, h: 5, len: 240, offset: 90 },
-      { y: 222, h: 4, len: 190, offset: 310 },
-    ];
-    for (const st of streaks) {
-      const headX = ((nowSec * streakSpeed + st.offset) % (W + st.len)) - 40;
-      const tailX = headX - st.len;
-      const lg = sbCtx.createLinearGradient(tailX, st.y, headX, st.y);
-      lg.addColorStop(0.0, 'rgba(56, 189, 248, 0.0)');
-      lg.addColorStop(0.75, 'rgba(56, 189, 248, 0.45)');
-      lg.addColorStop(1.0, 'rgba(240, 249, 255, 0.95)');
-      sbCtx.fillStyle = lg;
-      sbCtx.fillRect(tailX, st.y, st.len, st.h);
-    }
+      sbCtx.save();
+      sbCtx.font = 'italic 800 32px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.textAlign = 'left';
+      sbCtx.fillStyle = '#38bdf8';
+      const label = 'TSENG JYUN-YUE   •   TSENG JYUN-YUE   •   TSENG JYUN-YUE';
+      const scrollTop = (sbT * 65) % 340;
+      const scrollBot = (-sbT * 65) % 340;
+      sbCtx.fillText(label, -340 + scrollTop, 48);
+      sbCtx.fillText(label, -340 + (scrollBot < 0 ? scrollBot + 340 : scrollBot), 208);
+      sbCtx.restore();
 
-    // 3. Stage-synced text: "60" + "TSENG JYUN-YUE"
-    let textScale = 1.0;
-    let textAlpha = 1.0;
-    let mainColor = '#ffffff';
-    let glowColor = 'rgba(56, 189, 248, 0.85)';
+      sbCtx.save();
+      sbCtx.textAlign = 'center';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.font = 'italic 900 184px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.lineWidth = 10;
+      sbCtx.strokeStyle = '#030d26';
+      sbCtx.strokeText('60', W * 0.5, H * 0.53);
+      sbCtx.fillStyle = '#ffffff';
+      sbCtx.fillText('60', W * 0.5, H * 0.53);
+      sbCtx.restore();
+    } else if (sbT < 4.5) {
+      // Stage 2 (2.5..4.5s): Electric blue gradient + "CLOSER" slamming from scale 2.8 -> 1.0
+      const t2 = sbT - 2.5;
+      const bg = sbCtx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0.0, '#051e54');
+      bg.addColorStop(0.5, '#0b4dc2');
+      bg.addColorStop(1.0, '#0284c7');
+      sbCtx.fillStyle = bg;
+      sbCtx.fillRect(0, 0, W, H);
 
-    if (!isB && !isC) {
-      // Phase A (0..7s): fade in & slow zoom-in + crisp sheen
-      const tA = Math.min(1, cycleT / 7.0);
-      textAlpha = Math.min(1, cycleT / 0.9);
-      textScale = 0.88 + 0.14 * tA;
-    } else if (isB) {
-      // Phase B (7..11s): beat pulse + blue/white alternation
-      const bTime = cycleT - 7.0;
-      const pulse = Math.sin(bTime * 14.0);
-      textScale = 1.0 + 0.07 * pulse;
-      const altWhite = Math.floor(bTime * 4.5) % 2 === 0;
-      mainColor = altWhite ? '#ffffff' : '#7dd3fc';
-      glowColor = altWhite ? 'rgba(186, 230, 253, 0.95)' : 'rgba(14, 165, 233, 0.95)';
-    } else {
-      // Phase C (11..13s): brief white flash then peak bright -> smooth fade
-      const cTime = cycleT - 11.0;
-      const flash = cTime < 0.25 ? 1.0 - cTime / 0.25 : 0;
-      if (flash > 0) {
-        sbCtx.fillStyle = `rgba(255, 255, 255, ${flash * 0.55})`;
+      // Minimal diagonal electric-cyan streaks + outlined echo
+      sbCtx.save();
+      sbCtx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+      sbCtx.lineWidth = 3;
+      for (let s = 0; s < 4; s++) {
+        const sx = ((t2 * 420 + s * 150) % (W + 180)) - 90;
+        sbCtx.beginPath();
+        sbCtx.moveTo(sx, 0);
+        sbCtx.lineTo(sx - 80, H);
+        sbCtx.stroke();
+      }
+      sbCtx.textAlign = 'center';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.font = 'italic 900 104px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.lineWidth = 2;
+      sbCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      sbCtx.strokeText('CLOSER', W * 0.5, H * 0.52);
+      sbCtx.restore();
+
+      const p = Math.min(1, t2 / 0.45);
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const scale = 2.8 - 1.8 * easeOut;
+      const impact = p >= 1.0 && t2 < 0.65 ? (1 - (t2 - 0.45) / 0.2) : 0;
+
+      if (impact > 0) {
+        sbCtx.fillStyle = `rgba(224, 242, 254, ${impact * 0.35})`;
         sbCtx.fillRect(0, 0, W, H);
       }
-      textScale = 1.08;
-      textAlpha = cTime < 1.2 ? 1.0 : Math.max(0.85, 1.0 - (cTime - 1.2) * 0.18);
-      glowColor = 'rgba(224, 242, 254, 1.0)';
+
+      sbCtx.save();
+      sbCtx.translate(W * 0.5, H * 0.52);
+      sbCtx.scale(scale, scale);
+      sbCtx.textAlign = 'center';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.font = 'italic 900 104px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+      sbCtx.shadowBlur = 12;
+      sbCtx.lineWidth = 6;
+      sbCtx.strokeStyle = '#041234';
+      sbCtx.strokeText('CLOSER', 0, 0);
+      sbCtx.fillStyle = '#ffffff';
+      sbCtx.fillText('CLOSER', 0, 0);
+      sbCtx.restore();
+    } else if (sbT < 6.5) {
+      // Stage 3 (4.5..6.5s): "60" with 3 multi-layered flashing concentric blue frames
+      const t3 = sbT - 4.5;
+      sbCtx.fillStyle = '#030d26';
+      sbCtx.fillRect(0, 0, W, H);
+
+      const step = Math.floor(t3 * 9.0);
+      const frames = [
+        { inset: 14, colA: '#0b327d', colB: '#1d4ed8', lw: 10 },
+        { inset: 34, colA: '#1d4ed8', colB: '#0ea5e9', lw: 8 },
+        { inset: 54, colA: '#0ea5e9', colB: '#bae6fd', lw: 6 },
+      ];
+      frames.forEach((fr, idx) => {
+        const active = (step + idx) % 2 === 0;
+        const pulse = active ? 1.0 : 0.42;
+        sbCtx.save();
+        sbCtx.globalAlpha = pulse;
+        sbCtx.strokeStyle = active ? fr.colB : fr.colA;
+        sbCtx.lineWidth = fr.lw;
+        sbCtx.strokeRect(fr.inset, fr.inset * 0.6, W - fr.inset * 2, H - fr.inset * 1.2);
+        if (idx === 2 && active) {
+          sbCtx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+          sbCtx.fillRect(fr.inset, fr.inset * 0.6, W - fr.inset * 2, H - fr.inset * 1.2);
+        }
+        sbCtx.restore();
+      });
+
+      sbCtx.save();
+      sbCtx.textAlign = 'center';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.font = 'italic 900 168px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+      sbCtx.shadowBlur = 14;
+      sbCtx.lineWidth = 8;
+      sbCtx.strokeStyle = '#030d26';
+      sbCtx.strokeText('60', W * 0.5, H * 0.53);
+      sbCtx.fillStyle = '#ffffff';
+      sbCtx.fillText('60', W * 0.5, H * 0.53);
+      sbCtx.restore();
+    } else {
+      // Stage 4 (6.5..9.0s): "FIGHT FOR ALL" with sine-wave undulation & outward ripple echoes -> smooth flash/fade
+      const t4 = sbT - 6.5;
+      const bg = sbCtx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0.0, '#041234');
+      bg.addColorStop(0.5, '#0b3d91');
+      bg.addColorStop(1.0, '#0284c7');
+      sbCtx.fillStyle = bg;
+      sbCtx.fillRect(0, 0, W, H);
+
+      // Sine-wave sound/water ribbons across lower half
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        sbCtx.save();
+        sbCtx.beginPath();
+        const baseY = 178 + wIdx * 24;
+        for (let x = 0; x <= W; x += 16) {
+          const y = baseY + Math.sin(x * 0.032 - t4 * 7.5 + wIdx * 1.6) * 11;
+          if (x === 0) sbCtx.moveTo(x, y);
+          else sbCtx.lineTo(x, y);
+        }
+        sbCtx.strokeStyle = wIdx === 0 ? 'rgba(56, 189, 248, 0.65)' : 'rgba(186, 230, 253, 0.45)';
+        sbCtx.lineWidth = 4;
+        sbCtx.stroke();
+        sbCtx.restore();
+      }
+
+      // 2 outward expanding translucent text ripples
+      for (let r = 0; r < 2; r++) {
+        const rp = (t4 * 0.85 + r * 0.5) % 1.0;
+        const rScale = 1.0 + rp * 0.42;
+        const rAlpha = (1 - rp) * 0.42;
+        sbCtx.save();
+        sbCtx.globalAlpha = rAlpha;
+        sbCtx.translate(W * 0.5, H * 0.46);
+        sbCtx.scale(rScale, rScale);
+        sbCtx.textAlign = 'center';
+        sbCtx.textBaseline = 'middle';
+        sbCtx.font = 'italic 900 58px "Noto Sans TC", Arial, sans-serif';
+        sbCtx.strokeStyle = '#7dd3fc';
+        sbCtx.lineWidth = 3;
+        sbCtx.strokeText('FIGHT FOR ALL', 0, 0);
+        sbCtx.restore();
+      }
+
+      // Crisp foreground "FIGHT FOR ALL"
+      sbCtx.save();
+      sbCtx.translate(W * 0.5, H * 0.46);
+      sbCtx.textAlign = 'center';
+      sbCtx.textBaseline = 'middle';
+      sbCtx.font = 'italic 900 58px "Noto Sans TC", Arial, sans-serif';
+      sbCtx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+      sbCtx.shadowBlur = 12;
+      sbCtx.lineWidth = 5;
+      sbCtx.strokeStyle = '#041234';
+      sbCtx.strokeText('FIGHT FOR ALL', 0, 0);
+      sbCtx.fillStyle = '#ffffff';
+      sbCtx.fillText('FIGHT FOR ALL', 0, 0);
+      sbCtx.restore();
+
+      // Smooth white flash / fade at end (2.15..2.5s) before looping back to Stage 1
+      if (t4 > 2.15) {
+        const endFade = (t4 - 2.15) / 0.35;
+        sbCtx.fillStyle = `rgba(224, 242, 254, ${Math.min(0.85, endFade * 0.85)})`;
+        sbCtx.fillRect(0, 0, W, H);
+      }
     }
 
-    sbCtx.save();
-    sbCtx.globalAlpha = textAlpha;
-    sbCtx.translate(W * 0.5, H * 0.44);
-    sbCtx.scale(textScale, textScale);
-    sbCtx.textAlign = 'center';
-    sbCtx.textBaseline = 'middle';
-
-    sbCtx.shadowColor = glowColor;
-    sbCtx.shadowBlur = isC ? 18 : 10;
-    sbCtx.font = 'italic 900 128px "Noto Sans TC", Arial, sans-serif';
-    sbCtx.lineWidth = 5;
-    sbCtx.strokeStyle = '#061538';
-    sbCtx.strokeText('60', 0, -10);
-    sbCtx.fillStyle = mainColor;
-    sbCtx.fillText('60', 0, -10);
-
-    sbCtx.shadowBlur = isC ? 12 : 6;
-    sbCtx.font = 'italic 800 34px "Noto Sans TC", Arial, sans-serif';
-    sbCtx.lineWidth = 3;
-    sbCtx.strokeText('TSENG JYUN-YUE', 0, 74);
-    sbCtx.fillStyle = '#f0f9ff';
-    sbCtx.fillText('TSENG JYUN-YUE', 0, 74);
-
-    // Phase A diagonal sheen sweep across text
-    if (!isB && !isC) {
-      const sheenX = ((cycleT * 190) % (W + 180)) - W * 0.5 - 90;
-      const sg = sbCtx.createLinearGradient(sheenX - 35, -90, sheenX + 35, 95);
-      sg.addColorStop(0.0, 'rgba(255,255,255,0)');
-      sg.addColorStop(0.5, 'rgba(255,255,255,0.28)');
-      sg.addColorStop(1.0, 'rgba(255,255,255,0)');
-      sbCtx.fillStyle = sg;
-      sbCtx.fillRect(sheenX - 45, -95, 90, 195);
-    }
-    sbCtx.restore();
     sbTex.needsUpdate = true;
   }
 
