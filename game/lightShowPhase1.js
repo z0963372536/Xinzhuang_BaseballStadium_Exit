@@ -234,16 +234,71 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     group.add(fixtureBarMesh);
   }
 
+  // Long-strip CanvasTexture for 3F Ribbon LED ("60 TSENG JYUN-YUE") with speed streaks
+  const ribCanvas = document.createElement('canvas');
+  ribCanvas.width = 1024;
+  ribCanvas.height = 128;
+  const rCtx = ribCanvas.getContext('2d');
+
+  // Horizontal seamless deep-royal-blue to electric-blue gradient background
+  const rGrad = rCtx.createLinearGradient(0, 0, 1024, 0);
+  rGrad.addColorStop(0.0, '#0a1940');
+  rGrad.addColorStop(0.28, '#1d4ed8');
+  rGrad.addColorStop(0.5, '#0284c7');
+  rGrad.addColorStop(0.75, '#1d4ed8');
+  rGrad.addColorStop(1.0, '#0a1940');
+  rCtx.fillStyle = rGrad;
+  rCtx.fillRect(0, 0, 1024, 128);
+
+  // Diagonal & horizontal cyan-white speed streaks
+  for (let s = 0; s < 14; s++) {
+    const sy = 10 + ((s * 23) % 108);
+    const sx = (s * 97) % 920;
+    const sw = 70 + (s % 4) * 45;
+    rCtx.strokeStyle = s % 2 === 0 ? 'rgba(186, 230, 253, 0.42)' : 'rgba(255, 255, 255, 0.30)';
+    rCtx.lineWidth = 2 + (s % 3);
+    rCtx.beginPath();
+    rCtx.moveTo(sx, sy);
+    rCtx.lineTo(sx + sw, sy - 10);
+    rCtx.stroke();
+  }
+
+  // Bold italic white number & name with dark outline + electric-blue outer glow
+  rCtx.font = 'italic 900 58px "Noto Sans TC", Arial, sans-serif';
+  rCtx.textAlign = 'center';
+  rCtx.textBaseline = 'middle';
+  rCtx.shadowColor = '#38bdf8';
+  rCtx.shadowBlur = 14;
+  rCtx.lineWidth = 5;
+  rCtx.strokeStyle = '#071430';
+  rCtx.strokeText('60   TSENG JYUN-YUE', 512, 66);
+  rCtx.fillStyle = '#ffffff';
+  rCtx.fillText('60   TSENG JYUN-YUE', 512, 66);
+  rCtx.shadowBlur = 0;
+
+  const ribbonTex = new THREE.CanvasTexture(ribCanvas);
+  ribbonTex.colorSpace = THREE.SRGBColorSpace;
+  ribbonTex.wrapS = THREE.RepeatWrapping;
+  ribbonTex.wrapT = THREE.ClampToEdgeWrapping;
+  let ribbonApplied = false;
+  let prevNowSec = null;
+
   group.userData.resetVisuals = () => {
+    ribbonApplied = false;
+    prevNowSec = null;
+    ribbonTex.offset.x = 0;
     for (const entry of canopyBayMats) {
       entry.mat.color.setHex(0x6b7d9c);
       entry.mat.emissive.setHex(0x16294d);
       entry.mat.emissiveIntensity = 0.04;
     }
     if (ledRibbonMat) {
+      ledRibbonMat.map = null;
+      ledRibbonMat.emissiveMap = null;
       ledRibbonMat.color.setHex(0x0c111a);
       ledRibbonMat.emissive.setHex(0x000000);
       ledRibbonMat.emissiveIntensity = 0;
+      ledRibbonMat.needsUpdate = true;
     }
   };
 
@@ -285,10 +340,12 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
 
     // 3-stage light show cycle (13s total):
     // A (0-7s): slow breathing wave; B (7-11s): fast alternating chase; C (11-13s): full-bright climax -> smooth fade
+    const dt = prevNowSec === null ? 0.016 : Math.min(0.05, Math.max(0, nowSec - prevNowSec));
+    prevNowSec = nowSec;
     const cycleT = nowSec % 13.0;
     const tmpCol = new THREE.Color();
-    let ribCol = fubonBlue;
-    let ribInt = 0.35;
+    let ribScrollSpeed = 0.28;
+    let ribInt = 0.85;
 
     if (cycleT < 7.0) {
       // Phase A: Slow smooth breathing wave from wings toward Home Plate
@@ -306,8 +363,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         }
       }
       const ribWave = 0.5 + 0.5 * Math.sin(cycleT * 2.2);
-      ribCol = ribWave > 0.65 ? brightWhite : fubonBlue;
-      ribInt = 0.25 + ribWave * 0.65;
+      ribScrollSpeed = 0.28;
+      ribInt = 0.65 + ribWave * 0.55;
     } else if (cycleT < 11.0) {
       // Phase B: Fast crisp alternating two-color pulse (every bay alternates blue & white)
       const bTime = cycleT - 7.0;
@@ -325,8 +382,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
           fixtureBarMesh.setColorAt(k, tmpCol);
         }
       }
-      ribCol = step % 2 === 0 ? brightWhite : fubonCyan;
-      ribInt = 0.35 + sharpOn * 0.75;
+      ribScrollSpeed = 0.52;
+      ribInt = 0.75 + sharpOn * 0.85;
     } else {
       // Phase C: Full-bright climax hold (1.2s) then smooth fade-down (0.8s) into Phase A
       const cTime = cycleT - 11.0;
@@ -342,8 +399,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
           fixtureBarMesh.setColorAt(k, tmpCol);
         }
       }
-      ribCol = brightWhite;
-      ribInt = 0.25 + smoothFade * 0.9;
+      ribScrollSpeed = 0.28 + smoothFade * 0.48;
+      ribInt = 0.65 + smoothFade * 1.25;
     }
 
     if (fixtureBarMesh && fixtureBarMesh.instanceColor) {
@@ -351,7 +408,15 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     }
 
     if (ledRibbonMat) {
-      ledRibbonMat.emissive.copy(ribCol);
+      if (!ribbonApplied) {
+        ribbonApplied = true;
+        ledRibbonMat.map = ribbonTex;
+        ledRibbonMat.emissiveMap = ribbonTex;
+        ledRibbonMat.color.setHex(0xffffff);
+        ledRibbonMat.emissive.setHex(0xffffff);
+        ledRibbonMat.needsUpdate = true;
+      }
+      ribbonTex.offset.x = (ribbonTex.offset.x - dt * ribScrollSpeed) % 1;
       ledRibbonMat.emissiveIntensity = ribInt;
     }
 
