@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * - Lightweight Math.sin vertical bobbing + a single THREE.Points sea of flashing
  *   blue/white cheering glow points (no real-time PointLights added).
  */
-export function createLightShowFans(seatAnchors = [], targetCount = 750) {
+export function createLightShowFans(seatAnchors = [], targetCount = 750, stadiumHooks = {}) {
   const group = new THREE.Group();
   group.visible = false;
 
@@ -160,6 +160,47 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
   cheerPoints.frustumCulled = false;
   group.add(cheerPoints);
 
+  // 3 additive spotlight glow patches sweeping smoothly across the infield grass (no real-time lights)
+  const fieldPatchSpecs = [
+    { color: 0x2563eb, size: 32, sx: 26, sz: 18, speedX: 0.72, speedZ: 0.54, phase: 0.0 },
+    { color: 0x38bdf8, size: 28, sx: 24, sz: 20, speedX: 0.65, speedZ: 0.48, phase: 2.1 },
+    { color: 0xf8fafc, size: 24, sx: 20, sz: 16, speedX: 0.84, speedZ: 0.62, phase: 4.2 },
+  ];
+  const fieldPatches = fieldPatchSpecs.map((spec) => {
+    const pMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: spec.color,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(spec.size, spec.size), pMat);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(0, -6.36, -84);
+    group.add(patch);
+    return { mesh: patch, mat: pMat, spec };
+  });
+
+  const canopyBayMats = stadiumHooks.canopyBayMats || [];
+  const ledRibbonMat = stadiumHooks.ledRibbonMat || null;
+  const fubonBlue = new THREE.Color(0x1d4ed8);
+  const fubonCyan = new THREE.Color(0x38bdf8);
+  const brightWhite = new THREE.Color(0xf8fafc);
+
+  group.userData.resetVisuals = () => {
+    for (const entry of canopyBayMats) {
+      entry.mat.color.setHex(0x6b7d9c);
+      entry.mat.emissive.setHex(0x16294d);
+      entry.mat.emissiveIntensity = 0.04;
+    }
+    if (ledRibbonMat) {
+      ledRibbonMat.color.setHex(0x0c111a);
+      ledRibbonMat.emissive.setHex(0x000000);
+      ledRibbonMat.emissiveIntensity = 0;
+    }
+  };
+
   const maxAngle = 0.88; // ~50 deg each side -> rainbow wiper arc
   group.userData.updateFans = (nowSec) => {
     for (let i = 0; i < count; i++) {
@@ -195,6 +236,33 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750) {
     headMesh.instanceMatrix.needsUpdate = true;
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;
+
+    // Symmetric canopy emissive wave from both wings (bay 1 & 27) inward toward Home Plate (bay 14)
+    for (const entry of canopyBayMats) {
+      const distFromCenter = Math.abs(entry.bayIdx - 14);
+      const waveVal = Math.sin(nowSec * 4.2 + distFromCenter * 0.52);
+      const pulse = 0.5 + 0.5 * waveVal;
+      const isWhiteBeat = Math.sin(nowSec * 2.1 + distFromCenter * 0.25) > 0.45;
+      entry.mat.emissive.copy(isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan));
+      entry.mat.emissiveIntensity = 0.08 + pulse * 0.55;
+    }
+
+    // 3F LED Ribbon Fascia subtle Fubon blue / white pulse
+    if (ledRibbonMat) {
+      const ribPulse = 0.5 + 0.5 * Math.sin(nowSec * 4.2);
+      const ribWhite = Math.sin(nowSec * 2.1) > 0.35;
+      ledRibbonMat.emissive.copy(ribWhite ? brightWhite : fubonBlue);
+      ledRibbonMat.emissiveIntensity = 0.22 + ribPulse * 0.65;
+    }
+
+    // Slow sweeping ground spotlight glow patches on the infield grass
+    for (const fp of fieldPatches) {
+      const { spec } = fp;
+      fp.mesh.position.x = Math.sin(nowSec * spec.speedX + spec.phase) * spec.sx;
+      fp.mesh.position.z = -84 + Math.cos(nowSec * spec.speedZ + spec.phase) * spec.sz;
+      const glowPulse = 0.5 + 0.5 * Math.sin(nowSec * 3.2 + spec.phase);
+      fp.mat.opacity = 0.14 + glowPulse * 0.22;
+    }
   };
 
   return group;

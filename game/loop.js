@@ -308,10 +308,17 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     flyingBallsGroup.visible = true;
   }
 
-  const lightShowFans = createLightShowFans(groups.infield?.userData.fanSeatAnchors || [], 750);
+  const lightShowFans = createLightShowFans(
+    groups.infield?.userData.fanSeatAnchors || [],
+    750,
+    {
+      canopyBayMats: groups.infield?.userData.canopyBayMats || [],
+      ledRibbonMat: groups.infield?.userData.ledRibbonMat || null,
+    }
+  );
   scene.add(lightShowFans);
 
-  function cacheAndDimStadium(envIntensity = 0.04) {
+  function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
     scene.traverse((obj) => {
       if (obj === elevBeacon || obj === anomalyPointLight || obj === lightShowFans) return;
       let p = obj.parent;
@@ -325,7 +332,14 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
 
       if (obj.isLight) {
         if (!savedLights.has(obj)) savedLights.set(obj, obj.intensity);
-        obj.intensity = obj.isAmbientLight || obj.isHemisphereLight ? 0.015 : 0;
+        if (obj.isAmbientLight || obj.isHemisphereLight) {
+          obj.intensity = hemiFloor;
+        } else if (obj.isSpotLight && obj.intensity > 50 && spotKeep > 0) {
+          // Keep subtle infield fieldSpot outline for light show readability without pitch-black field
+          obj.intensity = savedLights.get(obj) * spotKeep;
+        } else {
+          obj.intensity = 0;
+        }
       } else if (obj.isMesh && obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
@@ -346,6 +360,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     flyingBallsActive = false;
     flyingBallsGroup.visible = false;
     lightShowFans.visible = false;
+    if (lightShowFans.userData.resetVisuals) lightShowFans.userData.resetVisuals();
     if (groups.infield?.userData.netGroup) {
       groups.infield.userData.netGroup.visible = true;
     }
@@ -441,7 +456,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     } else if (pick === 'blue_power_scoreboard') {
       activateScoreboardAnomaly();
     } else if (pick === 'light_show_phase1') {
-      cacheAndDimStadium(0.03);
+      cacheAndDimStadium(0.10, 0.045, 0.18);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
@@ -545,7 +560,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
           } else if (pick === 'blue_power_scoreboard') {
             activateScoreboardAnomaly();
           } else if (pick === 'light_show_phase1') {
-            cacheAndDimStadium(0.03);
+            cacheAndDimStadium(0.10, 0.045, 0.18);
             lightShowFans.visible = true;
           }
         } else {
