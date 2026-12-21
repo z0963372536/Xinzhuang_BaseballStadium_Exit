@@ -221,6 +221,99 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     return { mesh: patch, mat: pMat, spec };
   });
 
+  // 空中掃射雷射／探照光束（低面數 openEnded ConeGeometry + 垂直漸層貼圖，零即時光源）
+  const beamCanvas = document.createElement('canvas');
+  beamCanvas.width = 16;
+  beamCanvas.height = 128;
+  const bCtx = beamCanvas.getContext('2d');
+  const bGrad = bCtx.createLinearGradient(0, 0, 0, 128);
+  bGrad.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  bGrad.addColorStop(0.18, 'rgba(255,255,255,0.65)');
+  bGrad.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+  bGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  bCtx.fillStyle = bGrad;
+  bCtx.fillRect(0, 0, 16, 128);
+  const beamTex = new THREE.CanvasTexture(beamCanvas);
+  beamTex.colorSpace = THREE.SRGBColorSpace;
+
+  const canopyBeamGeo = new THREE.ConeGeometry(3.2, 72, 12, 1, true);
+  canopyBeamGeo.translate(0, -36, 0);
+  canopyBeamGeo.rotateX(-Math.PI / 2);
+
+  const towerBeamGeo = new THREE.ConeGeometry(4.2, 115, 12, 1, true);
+  towerBeamGeo.translate(0, -57.5, 0);
+  towerBeamGeo.rotateX(-Math.PI / 2);
+
+  const beamPalette = [0x00a8ff, 0x38e8ff, 0xd8f3ff, 0x1e90ff];
+  const beamList = [];
+
+  const canopyAnchors = stadiumHooks.canopySpotAnchors || [];
+  const selectedBays = [4, 6, 8, 20, 22, 24];
+  selectedBays.forEach((bayIdx, i) => {
+    const anchor = canopyAnchors.find((a) => a.bayIdx === bayIdx);
+    if (!anchor) return;
+    const is3B = bayIdx <= 14;
+    const mat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      color: beamPalette[i % beamPalette.length],
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(canopyBeamGeo, mat);
+    mesh.position.set(anchor.frontMid.x, anchor.frontMid.y - 0.6, anchor.frontMid.z);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    group.add(mesh);
+    beamList.push({
+      mesh,
+      mat,
+      baseX: is3B ? -4 + (i % 3) * 6 : 4 - (i % 3) * 6,
+      baseZ: -64 - (i % 3) * 14,
+      ampX: 16,
+      ampZ: 14,
+      phase: i * 1.15,
+      baseOpacity: 0.18,
+      peakOpacity: 0.30,
+    });
+  });
+
+  const towerOrigins = [
+    { x: -38, y: 25.6, z: -166, baseX: -10, baseZ: -86, phase: 0.4, color: 0x00a8ff },
+    { x: -36, y: 25.0, z: -166, baseX: 8, baseZ: -74, phase: 2.1, color: 0xd8f3ff },
+    { x: 34, y: 25.6, z: -166, baseX: 10, baseZ: -86, phase: 3.7, color: 0x38e8ff },
+    { x: 32, y: 25.0, z: -166, baseX: -8, baseZ: -74, phase: 5.2, color: 0x1e90ff },
+  ];
+  towerOrigins.forEach((t) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      color: t.color,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(towerBeamGeo, mat);
+    mesh.position.set(t.x, t.y, t.z);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    group.add(mesh);
+    beamList.push({
+      mesh,
+      mat,
+      baseX: t.baseX,
+      baseZ: t.baseZ,
+      ampX: 22,
+      ampZ: 16,
+      phase: t.phase,
+      baseOpacity: 0.20,
+      peakOpacity: 0.34,
+    });
+  });
+
   const canopyBayMats = stadiumHooks.canopyBayMats || [];
   const canopySpotAnchors = stadiumHooks.canopySpotAnchors || [];
   const ledRibbonMat = stadiumHooks.ledRibbonMat || null;
@@ -502,6 +595,22 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         : isPhaseB
           ? 0.18 + swPulse * 0.34
           : 0.10 + swPulse * 0.16;
+    }
+
+    const beamRate = isPhaseB ? 1.75 : isPhaseC ? 1.2 : 0.52;
+    for (const b of beamList) {
+      const sweepX = b.baseX + Math.sin(nowSec * beamRate + b.phase) * b.ampX;
+      const sweepZ = b.baseZ + Math.cos(nowSec * beamRate * 0.75 + b.phase) * b.ampZ;
+      const targetX = isPhaseC ? sweepX * (1 - convergeT * 0.78) : sweepX;
+      const targetZ = isPhaseC ? sweepZ + (-80.4 - sweepZ) * (convergeT * 0.78) : sweepZ;
+      b.mesh.lookAt(targetX, -6.4, targetZ);
+
+      const bPulse = 0.5 + 0.5 * Math.sin(nowSec * (isPhaseB ? 6.5 : 2.2) + b.phase);
+      b.mat.opacity = isPhaseC
+        ? Math.min(0.35, b.peakOpacity + convergeT * 0.04)
+        : isPhaseB
+          ? b.baseOpacity + bPulse * (b.peakOpacity - b.baseOpacity)
+          : 0.15 + bPulse * (b.baseOpacity - 0.11);
     }
   };
 
