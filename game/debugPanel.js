@@ -157,11 +157,6 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
         <span class="dbg-val" id="dbgPortraitFovVal">60°</span>
       </div>
       <input id="dbgPortraitFov" type="range" min="55" max="100" step="1" value="60" style="padding:0;" />
-      <div class="dbg-row" style="align-items:center;">
-        <label class="dbg-label" for="dbgCanopySpot">頂棚光斑最高亮度</label>
-        <span class="dbg-val" id="dbgCanopySpotVal">0.85</span>
-      </div>
-      <input id="dbgCanopySpot" type="range" min="0.20" max="1.00" step="0.05" value="0.85" style="padding:0;" />
     </div>
   `;
 
@@ -185,19 +180,6 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
   const marqueeValEl = panel.querySelector('#dbgMarqueeScaleVal');
   const portraitFovSlider = panel.querySelector('#dbgPortraitFov');
   const portraitFovValEl = panel.querySelector('#dbgPortraitFovVal');
-  const canopySpotSlider = panel.querySelector('#dbgCanopySpot');
-  const canopySpotValEl = panel.querySelector('#dbgCanopySpotVal');
-
-  if (canopySpotSlider && gameLoop.getCanopySpotOpacity) {
-    const initSpot = gameLoop.getCanopySpotOpacity();
-    canopySpotSlider.value = String(initSpot);
-    canopySpotValEl.textContent = initSpot.toFixed(2);
-    canopySpotSlider.addEventListener('input', () => {
-      const v = parseFloat(canopySpotSlider.value);
-      canopySpotValEl.textContent = v.toFixed(2);
-      gameLoop.setCanopySpotOpacity(v);
-    });
-  }
 
   marqueeSlider.addEventListener('input', () => {
     const v = parseFloat(marqueeSlider.value);

@@ -187,7 +187,6 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   const fubonBlue = new THREE.Color(0x2563eb);
   const fubonCyan = new THREE.Color(0x38bdf8);
   const brightWhite = new THREE.Color(0xffffff);
-  let canopyPeakOpacity = 0.85;
 
   // Soft-edged directional spotlight wash texture (larger bright core, smooth radial fade)
   const washCanvas = document.createElement('canvas');
@@ -221,15 +220,17 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         side: THREE.DoubleSide,
       });
       const wash = new THREE.Mesh(washGeo, wMat);
-      const midX = (anchor.outMid.x + anchor.frontMid.x) * 0.5;
-      const midZ = (anchor.outMid.z + anchor.frontMid.z) * 0.5;
+      // Shift slightly inward toward the field and lower below the steel truss ribs so side bays are never occluded
+      const midX = anchor.outMid.x * 0.42 + anchor.frontMid.x * 0.58;
+      const midZ = anchor.outMid.z * 0.42 + anchor.frontMid.z * 0.58;
+      const washY = (anchor.outMid.y + anchor.archPeakY) * 0.5 - 0.65;
       const washLen = Math.hypot(
         anchor.frontMid.x - anchor.outMid.x,
         anchor.frontMid.z - anchor.outMid.z
       );
-      wash.position.set(midX, anchor.archPeakY - 0.28, midZ);
-      wash.scale.set(anchor.spanLen * 0.96, 1, washLen * 0.95);
-      wash.lookAt(anchor.frontMid.x, anchor.archPeakY - 0.28, anchor.frontMid.z);
+      wash.position.set(midX, washY, midZ);
+      wash.scale.set(anchor.spanLen * 0.94, 1, washLen * 0.92);
+      wash.lookAt(anchor.frontMid.x, washY - 1.35, anchor.frontMid.z);
       group.add(wash);
       canopyWashes.push({ bayIdx: anchor.bayIdx, mat: wMat });
     }
@@ -243,8 +244,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     fixtureBarMesh.frustumCulled = false;
     for (let k = 0; k < canopySpotAnchors.length; k++) {
       const a = canopySpotAnchors[k];
-      dummy.position.set(a.outMid.x, a.outMid.y, a.outMid.z);
-      dummy.lookAt(a.frontMid.x, a.outMid.y, a.frontMid.z);
+      dummy.position.set(a.outMid.x, a.outMid.y - 0.16, a.outMid.z);
+      dummy.lookAt(a.frontMid.x, a.outMid.y - 0.16, a.frontMid.z);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       fixtureBarMesh.setMatrixAt(k, dummy.matrix);
@@ -254,11 +255,6 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     if (fixtureBarMesh.instanceColor) fixtureBarMesh.instanceColor.needsUpdate = true;
     group.add(fixtureBarMesh);
   }
-
-  group.userData.getCanopyPeakOpacity = () => canopyPeakOpacity;
-  group.userData.setCanopyPeakOpacity = (val) => {
-    canopyPeakOpacity = Math.max(0.2, Math.min(1.0, Number(val) || 0.85));
-  };
 
   group.userData.resetVisuals = () => {
     for (const w of canopyWashes) {
@@ -317,7 +313,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       const isWhiteBeat = Math.sin(nowSec * 2.1 + distFromCenter * 0.25) > 0.45;
       const col = isWhiteBeat ? brightWhite : (distFromCenter % 2 === 0 ? fubonBlue : fubonCyan);
       w.mat.color.copy(col);
-      w.mat.opacity = 0.12 + pulse * Math.max(0, canopyPeakOpacity - 0.12);
+      w.mat.opacity = 0.14 + pulse * 0.86; // Peak opacity fixed at 1.00
       if (fixtureBarMesh) {
         tmpCol.copy(col).multiplyScalar(0.45 + pulse * 0.55);
         fixtureBarMesh.setColorAt(k, tmpCol);

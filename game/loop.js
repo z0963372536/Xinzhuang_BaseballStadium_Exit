@@ -725,16 +725,6 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
     setMarqueeScale(scale) {
       mobileMarqueeScale = Math.max(0.45, Math.min(1.25, Number(scale) || 0.72));
     },
-    getCanopySpotOpacity() {
-      return lightShowFans.userData.getCanopyPeakOpacity
-        ? lightShowFans.userData.getCanopyPeakOpacity()
-        : 0.85;
-    },
-    setCanopySpotOpacity(val) {
-      if (lightShowFans.userData.setCanopyPeakOpacity) {
-        lightShowFans.userData.setCanopyPeakOpacity(val);
-      }
-    },
     forceRound(anomalyId, targetInning) {
       if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');
       if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
