@@ -316,6 +316,7 @@ export function createGameLoop({ scene, player, materials, groups, ui }) {
       canopySpotAnchors: groups.infield?.userData.canopySpotAnchors || [],
       ledRibbonMat: groups.infield?.userData.ledRibbonMat || null,
       rightScoreboardMesh: groups.infield?.userData.rightScoreboardMesh || null,
+      leftScoreboardMesh: groups.infield?.userData.leftScoreboardMesh || null,
       upperFanSeatAnchors: groups.infield?.userData.upperFanSeatAnchors || [],
       outfieldLightAnchors: groups.infield?.userData.outfieldLightAnchors || [],
     }

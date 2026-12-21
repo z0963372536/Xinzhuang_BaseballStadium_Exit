@@ -154,6 +154,7 @@ export function buildInfield(scene, materials) {
     scr.position.set(cfg.sx, fieldY + 15.2, homeZ - 105.5);
     group.add(scr);
     if (cfg.sx > 0) group.userData.rightScoreboardMesh = scr;
+    else group.userData.leftScoreboardMesh = scr;
 
     const spBar = new THREE.Mesh(new THREE.BoxGeometry(cfg.w, 2.2, 0.8), cfg.spMat);
     spBar.position.set(cfg.sx, fieldY + 9.2, homeZ - 105.8);

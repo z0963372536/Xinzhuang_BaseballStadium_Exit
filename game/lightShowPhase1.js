@@ -690,13 +690,71 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     sbTex.needsUpdate = true;
   }
 
+  // Outfield left scoreboard: 60-TSENGJYUN-YUE_lightShow.png + lightweight sweep overlay plane
+  const leftSbMesh = stadiumHooks.leftScoreboardMesh || null;
+  const origLeftSbMat = leftSbMesh ? leftSbMesh.material : null;
+  const leftSbPhotoTex = new THREE.TextureLoader().load('./assets/60-TSENGJYUN-YUE_lightShow.png');
+  leftSbPhotoTex.colorSpace = THREE.SRGBColorSpace;
+  leftSbPhotoTex.wrapS = THREE.RepeatWrapping;
+  leftSbPhotoTex.wrapT = THREE.ClampToEdgeWrapping;
+  const leftSbPhotoMat = new THREE.MeshBasicMaterial({
+    map: leftSbPhotoTex,
+    color: 0xffffff,
+    toneMapped: false,
+    fog: false,
+  });
+
+  const swCanvas = document.createElement('canvas');
+  swCanvas.width = 128;
+  swCanvas.height = 64;
+  const swCtx = swCanvas.getContext('2d');
+  const swGrad = swCtx.createLinearGradient(0, 0, 128, 32);
+  swGrad.addColorStop(0.0, 'rgba(186, 230, 253, 0.0)');
+  swGrad.addColorStop(0.38, 'rgba(186, 230, 253, 0.0)');
+  swGrad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
+  swGrad.addColorStop(0.62, 'rgba(56, 189, 248, 0.0)');
+  swGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+  swCtx.fillStyle = swGrad;
+  swCtx.fillRect(0, 0, 128, 64);
+  const leftSweepTex = new THREE.CanvasTexture(swCanvas);
+  leftSweepTex.colorSpace = THREE.SRGBColorSpace;
+  leftSweepTex.wrapS = THREE.RepeatWrapping;
+  leftSweepTex.wrapT = THREE.ClampToEdgeWrapping;
+
+  const leftSweepMat = new THREE.MeshBasicMaterial({
+    map: leftSweepTex,
+    transparent: true,
+    opacity: 0.36,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  let leftSweepMesh = null;
+  if (leftSbMesh) {
+    leftSweepMesh = new THREE.Mesh(leftSbMesh.geometry, leftSweepMat);
+    leftSweepMesh.position.set(
+      leftSbMesh.position.x,
+      leftSbMesh.position.y,
+      leftSbMesh.position.z + 0.06
+    );
+    leftSweepMesh.castShadow = false;
+    leftSweepMesh.receiveShadow = false;
+    group.add(leftSweepMesh);
+  }
+
   group.userData.resetVisuals = () => {
     ribbonApplied = false;
     prevNowSec = null;
     lastSbDraw = -1;
     ribbonTex.offset.x = 0;
+    leftSbPhotoTex.offset.x = 0;
+    leftSbPhotoMat.color.setHex(0xffffff);
     if (rightSbMesh && origRightSbMat) {
       rightSbMesh.material = origRightSbMat;
+    }
+    if (leftSbMesh && origLeftSbMat) {
+      leftSbMesh.material = origLeftSbMat;
     }
     for (const entry of canopyBayMats) {
       entry.mat.color.setHex(0x6b7d9c);
@@ -918,6 +976,31 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       if (lastSbDraw < 0 || nowSec - lastSbDraw >= 0.045) {
         lastSbDraw = nowSec;
         drawRightScoreboard(nowSec, cycleT);
+      }
+    }
+
+    // Left outfield scoreboard: bright photo + sweep overlay + Phase B/C pulse & brief glitch
+    if (leftSbMesh) {
+      if (leftSbMesh.material !== leftSbPhotoMat) {
+        leftSbMesh.material = leftSbPhotoMat;
+        leftSbMesh.castShadow = false;
+        leftSbMesh.receiveShadow = false;
+      }
+      // Diagonal sweep every ~2.5s across screen
+      const sweepPhase = (nowSec % 2.6) / 2.6;
+      leftSweepTex.offset.x = 0.65 - sweepPhase * 1.3;
+      leftSweepMat.opacity = isPhaseC ? 0.52 : isPhaseB ? 0.42 : 0.30;
+
+      if (isPhaseB || isPhaseC) {
+        const lPulse = 0.5 + 0.5 * Math.sin(nowSec * (isPhaseB ? 11.0 : 14.0));
+        const boost = isPhaseC ? 1.08 + 0.14 * lPulse : 0.96 + 0.16 * lPulse;
+        leftSbPhotoMat.color.setRGB(boost, boost, boost);
+        // Brief horizontal glitch jitter occasionally
+        const glitchTick = Math.sin(nowSec * 37.0) * Math.sin(nowSec * 19.0);
+        leftSbPhotoTex.offset.x = glitchTick > 0.86 ? (Math.sin(nowSec * 97.0) * 0.028) : 0;
+      } else {
+        leftSbPhotoMat.color.setHex(0xffffff);
+        leftSbPhotoTex.offset.x = 0;
       }
     }
   };
