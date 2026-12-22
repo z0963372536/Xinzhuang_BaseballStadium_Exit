@@ -405,6 +405,23 @@ export function buildConcourse(scene, materials) {
       chosen.spot.intensity = 10;
       for (const t of chosen.tubes) t.material = materials.lightStripMat;
     }
+    for (const entry of corridorBeamLights) {
+      entry.spot.userData.baseIntensity = entry.spot.intensity;
+    }
+  };
+
+  group.userData.setMobileCorridorBoost = (boost) => {
+    for (const entry of corridorBeamLights) {
+      const sp = entry.spot;
+      if (sp.userData.baseIntensity === undefined) {
+        sp.userData.baseIntensity = sp.intensity;
+      }
+      if (boost && sp.visible && sp.userData.baseIntensity > 0) {
+        sp.intensity = sp.userData.baseIntensity * 1.9;
+      } else {
+        sp.intensity = sp.userData.baseIntensity;
+      }
+    }
   };
 
   // Soft red ceiling-glow planes under active corridor tubes (shown only during red_lights anomaly)

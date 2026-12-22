@@ -552,6 +552,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
     redCorridorPointLight.intensity = 0;
+    groups.concourse?.userData.setMobileCorridorBoost?.(false);
     groups.concourse?.userData.setCorridorRedMode?.(false);
     scene.environmentIntensity = origEnvIntensity;
     for (const [light, origInt] of savedLights.entries()) {
@@ -618,6 +619,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
 
     if (pick === 'red_lights') {
+      groups.concourse?.userData.setMobileCorridorBoost?.(false);
       materials.lightStripMat.color.setHex(0xff1e2d);
       groups.concourse?.userData.setCorridorRedMode?.(true);
       anomalyPointLight.color.setHex(0xff2222);
@@ -661,9 +663,11 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     } else if (pick === 'sweeping_worker') {
       extraAnomalies.activateSweepingWorker();
     } else if (pick === 'light_show_phase1') {
+      groups.concourse?.userData.setMobileCorridorBoost?.(false);
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
+      groups.concourse?.userData.setMobileCorridorBoost?.(false);
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
         if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight) return;
@@ -744,6 +748,16 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     } else {
       state.anomalyId = null;
       state.anomalyScope = 'center';
+    }
+
+    if (
+      isMobile &&
+      (!state.hasAnomaly ||
+        (state.anomalyId !== 'light_show_phase1' &&
+          state.anomalyId !== 'red_lights' &&
+          state.anomalyId !== 'blackout_elevator'))
+    ) {
+      groups.concourse?.userData.setMobileCorridorBoost?.(true);
     }
 
     // Spawn inside the elevator cab facing out toward the lobby & concourse; doors slide open!
@@ -894,6 +908,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
 
   const endingLine1 = document.getElementById('endingLine1');
   const endingPhotoWrap = document.getElementById('endingPhotoWrap');
+  const endingPhotoEl = document.getElementById('endingPhoto');
   const endingFooter = document.getElementById('endingFooter');
   const toggleCompendiumBtn = document.getElementById('toggleCompendiumBtn');
   const compendiumPanel = document.getElementById('compendiumPanel');
@@ -927,6 +942,10 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     endingTimers = [];
     if (endingLine1) endingLine1.classList.remove('show');
     if (endingPhotoWrap) endingPhotoWrap.classList.remove('show');
+    if (endingPhotoEl) {
+      endingPhotoEl.src = `${import.meta.env.BASE_URL}assets/leave.jpg`;
+      endingPhotoEl.style.display = 'block';
+    }
     if (endingFooter) endingFooter.classList.remove('show');
     if (compendiumPanel) compendiumPanel.classList.add('hidden');
     if (ui.victoryEl) ui.victoryEl.classList.remove('hidden');
