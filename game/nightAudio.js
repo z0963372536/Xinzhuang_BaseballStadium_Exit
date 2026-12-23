@@ -438,8 +438,26 @@ export function createNightAmbience() {
   const unlockHandler = () => {
     start();
   };
+  const resumeIfVisible = () => {
+    if (document.visibilityState === 'visible') {
+      if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+        ctx.resume().catch(() => {});
+      }
+    } else if (document.visibilityState === 'hidden') {
+      if (ctx && ctx.state === 'running') {
+        ctx.suspend().catch(() => {});
+      }
+    }
+  };
+  const focusResumeHandler = () => {
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      ctx.resume().catch(() => {});
+    }
+  };
   window.addEventListener('pointerdown', unlockHandler, { passive: true });
   window.addEventListener('keydown', unlockHandler, { passive: true });
+  document.addEventListener('visibilitychange', resumeIfVisible);
+  window.addEventListener('focus', focusResumeHandler);
 
   return {
     start,
@@ -459,6 +477,8 @@ export function createNightAmbience() {
       if (nextVehicleTimer !== null) clearTimeout(nextVehicleTimer);
       window.removeEventListener('pointerdown', unlockHandler);
       window.removeEventListener('keydown', unlockHandler);
+      document.removeEventListener('visibilitychange', resumeIfVisible);
+      window.removeEventListener('focus', focusResumeHandler);
       if (ambienceSource) {
         try {
           ambienceSource.stop();

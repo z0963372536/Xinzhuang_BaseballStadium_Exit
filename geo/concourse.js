@@ -410,14 +410,14 @@ export function buildConcourse(scene, materials) {
     }
   };
 
-  group.userData.setMobileCorridorBoost = (boost) => {
+  group.userData.setMobileCorridorBoost = (boost, factor = 1.9) => {
     for (const entry of corridorBeamLights) {
       const sp = entry.spot;
       if (sp.userData.baseIntensity === undefined) {
         sp.userData.baseIntensity = sp.intensity;
       }
       if (boost && sp.visible && sp.userData.baseIntensity > 0) {
-        sp.intensity = sp.userData.baseIntensity * 1.9;
+        sp.intensity = sp.userData.baseIntensity * factor;
       } else {
         sp.intensity = sp.userData.baseIntensity;
       }

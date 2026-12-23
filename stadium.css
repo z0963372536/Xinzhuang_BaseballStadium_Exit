@@ -532,6 +532,65 @@ body {
   margin-bottom: 18px;
 }
 
+.elev-rules-copy {
+  line-height: 1.72;
+  text-align: left;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+}
+
+.elev-btn-center {
+  text-align: center;
+  align-items: center;
+}
+
+.elev-credits-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.8);
+  color: #94a3b8;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.elev-credits-btn:hover {
+  color: #f8fafc;
+  border-color: #93c5fd;
+}
+
+.credits-box {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.7);
+  border: 1px solid rgba(71, 85, 105, 0.35);
+  text-align: left;
+}
+
+.credits-box.hidden {
+  display: none;
+}
+
+.credits-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.credits-list {
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: #64748b;
+  margin: 0;
+  word-break: break-word;
+}
+
 .elev-btn {
   display: flex;
   flex-direction: column;

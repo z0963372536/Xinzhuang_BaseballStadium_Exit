@@ -178,6 +178,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
+  let mobileCorridorBoostFactor = 1.9;
   let marqueeHoldTimer = 2.0;
   let marqueeScrollTime = 0;
   const isMobileMarquee =
@@ -614,7 +615,6 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
-    recordEncounteredAnomaly(pick);
 
     state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
 
@@ -757,7 +757,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
           state.anomalyId !== 'red_lights' &&
           state.anomalyId !== 'blackout_elevator'))
     ) {
-      groups.concourse?.userData.setMobileCorridorBoost?.(true);
+      groups.concourse?.userData.setMobileCorridorBoost?.(true, mobileCorridorBoostFactor);
     }
 
     // Spawn inside the elevator cab facing out toward the lobby & concourse; doors slide open!
@@ -800,6 +800,9 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
 
     setTimeout(() => {
       if (correct) {
+        if (state.hasAnomaly && state.anomalyId) {
+          recordEncounteredAnomaly(state.anomalyId);
+        }
         consecutiveMissAnomalyId = null;
         consecutiveMissCount = 0;
         state.inning += 1;
@@ -906,6 +909,15 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     setSubtitle('');
   }
 
+  const elevCreditsBtn = document.getElementById('elevCreditsBtn');
+  const elevCreditsBox = document.getElementById('elevCreditsBox');
+  if (elevCreditsBtn && elevCreditsBox) {
+    elevCreditsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      elevCreditsBox.classList.toggle('hidden');
+    });
+  }
+
   const endingLine1 = document.getElementById('endingLine1');
   const endingPhotoWrap = document.getElementById('endingPhotoWrap');
   const endingPhotoEl = document.getElementById('endingPhoto');
@@ -972,6 +984,17 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     },
     setMarqueeScale(scale) {
       mobileMarqueeScale = Math.max(0.45, Math.min(1.25, Number(scale) || 0.72));
+    },
+    setMobileCorridorBoostFactor(factor) {
+      mobileCorridorBoostFactor = Math.max(1.0, Math.min(3.5, Number(factor) || 1.9));
+      const normalLighting =
+        !state.hasAnomaly ||
+        (state.anomalyId !== 'light_show_phase1' &&
+          state.anomalyId !== 'red_lights' &&
+          state.anomalyId !== 'blackout_elevator');
+      if (isMobile && normalLighting) {
+        groups.concourse?.userData.setMobileCorridorBoost?.(true, mobileCorridorBoostFactor);
+      }
     },
     forceRound(anomalyId, targetInning) {
       if (ui.openingOverlay) ui.openingOverlay.classList.add('hidden');

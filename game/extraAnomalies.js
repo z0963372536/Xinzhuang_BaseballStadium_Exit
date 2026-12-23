@@ -728,6 +728,15 @@ export function createExtraAnomalies({
   window.addEventListener('pointerdown', unlockAudio, { passive: true });
   window.addEventListener('touchstart', unlockAudio, { passive: true });
   window.addEventListener('keydown', unlockAudio, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (!thunderAudio.paused) thunderAudio.pause();
+      if (!fireCracklingAudio.paused) fireCracklingAudio.pause();
+    } else if (document.visibilityState === 'visible') {
+      unlockAudio();
+    }
+  });
+  window.addEventListener('focus', unlockAudio);
 
   function clear() {
     if (extraTrashCanMesh) extraTrashCanMesh.visible = false;

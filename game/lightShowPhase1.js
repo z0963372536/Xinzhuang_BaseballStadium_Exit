@@ -558,6 +558,14 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   window.addEventListener('pointerdown', unlockAndPlayBgm, { passive: true });
   window.addEventListener('touchstart', unlockAndPlayBgm, { passive: true });
   window.addEventListener('keydown', unlockAndPlayBgm, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (audioWanted && !lightShowAudio.paused) lightShowAudio.pause();
+    } else if (document.visibilityState === 'visible') {
+      unlockAndPlayBgm();
+    }
+  });
+  window.addEventListener('focus', unlockAndPlayBgm);
 
   function startLightShowAudio() {
     if (fadeOutTimer !== null) {

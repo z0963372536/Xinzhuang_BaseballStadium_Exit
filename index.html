@@ -49,13 +49,21 @@
     </div>
 
     <div id="elevatorPanel" class="hidden">
-      <div class="elev-panel-card">
+      <div class="elev-panel-card" style="position:relative;">
+        <button id="elevCreditsBtn" class="elev-credits-btn" type="button" title="素材鳴謝">ⓘ</button>
         <div class="elev-panel-title">ELEVATOR · 2F 內野大廳</div>
-        <p class="elev-panel-sub">電梯門關上了……準備前往 2F 檢查通道</p>
-        <button id="panelModeCBtn" class="elev-btn" type="button">
-          <strong>開始探索 · 雙側模式</strong>
-          <span>一壘或三壘側皆會出現變異，確認無誤後即可離開</span>
+        <p class="elev-panel-sub elev-rules-copy">
+          比賽結束了，但這裡好像還有什麼還沒結束……搭上電梯，走過熟悉的看台走廊。沒有異狀請繼續往前走；若發現異變，請立刻回頭。成功連續判斷至第 9 局結束，即可離開新莊城堡。
+        </p>
+        <button id="panelModeCBtn" class="elev-btn elev-btn-center" type="button">
+          <strong>開始巡場</strong>
         </button>
+        <div id="elevCreditsBox" class="credits-box hidden">
+          <div class="credits-title">Credits / CC-BY 素材鳴謝</div>
+          <p class="credits-list">
+            3D Models (CC-BY): SlimWolf6270 (baseball_sit) · restore50 (dapper_waiter_in_uniform, city_services_worker_sweeping) · CHRIST-STUDY (pitcher_baseball) · hammaadakhtar (baseball) · YuryMisiyuk (trash_can) · azzajess (fire_extinguisher) · Sereib / Pasha / UPWARD (trees) · Image: Fubon Angels (fa_ccby_fubon)
+          </p>
+        </div>
       </div>
     </div>
 
@@ -75,6 +83,12 @@
             <div id="compendiumPanel" class="hidden"></div>
           </div>
           <button id="restartBtn" type="button">再玩一次</button>
+          <div class="credits-box ending-credits">
+            <div class="credits-title">Credits / 素材鳴謝 (CC-BY)</div>
+            <p class="credits-list">
+              baseball_sit_ccby_SlimWolf6270 · dapper_waiter_in_uniform_ccby_restore50 · city_services_worker_sweeping_ccby_restore50 · pitcher_baseball_ccby_CHRIST-STUDY · baseball_ccby_hammaadakhtar · trash_can-ccby_YuryMisiyuk · fire_extinguisher_ccby_azzajess · broadleaf tree_ccby_Sereib · weeping_willow_ccby_Pasha · plant_series__palm_tree_ccby_UPWARD · fa_ccby_fubon
+            </p>
+          </div>
         </div>
       </div>
     </div>
