@@ -332,6 +332,8 @@ export function createGameLoop({
   new GLTFLoader().load(
     './assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
     (gltf) => {
+      const moundPitcherClone = gltf.scene.clone();
+      lightShowFans.userData.setPitcherProto?.(moundPitcherClone);
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3();
@@ -412,6 +414,8 @@ export function createGameLoop({
   new GLTFLoader().load(
     './assets/baseball_ccby_hammaadakhtar.glb',
     (gltf) => {
+      const moundPitcherClone = gltf.scene.clone();
+      lightShowFans.userData.setPitcherProto?.(moundPitcherClone);
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
@@ -426,6 +430,7 @@ export function createGameLoop({
       root.scale.multiplyScalar(scale);
       root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
       proto.add(root);
+      lightShowFans.userData.setBaseballProto?.(proto);
 
       const ball = proto.clone();
       flyingBallsGroup.add(ball);
@@ -484,6 +489,13 @@ export function createGameLoop({
       leftScoreboardMesh: groups.infield?.userData.leftScoreboardMesh || null,
       upperFanSeatAnchors: groups.infield?.userData.upperFanSeatAnchors || [],
       outfieldLightAnchors: groups.infield?.userData.outfieldLightAnchors || [],
+      registerAudioForUnlock,
+      onFastballImpact: () => {
+        if (ui.fadeEl) {
+          ui.fadeEl.classList.add('active');
+          setTimeout(() => ui.fadeEl.classList.remove('active'), 260);
+        }
+      },
       onLightShowEnded: () => {
         if (state.anomalyId === 'light_show_phase1' && lightShowFans.visible) {
           clearAnomalies();
@@ -1279,7 +1291,7 @@ export function createGameLoop({
       }
 
       if (lightShowFans.visible && lightShowFans.userData.updateFans) {
-        lightShowFans.userData.updateFans(nowSec);
+        lightShowFans.userData.updateFans(nowSec, pos);
       }
       extraAnomalies.update(dt, nowSec, pos, player.getYaw());
 

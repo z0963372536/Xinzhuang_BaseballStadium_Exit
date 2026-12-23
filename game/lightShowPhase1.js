@@ -513,6 +513,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   lightShowAudio.loop = false;
   lightShowAudio.preload = 'auto';
   lightShowAudio.volume = 0;
+  stadiumHooks.registerAudioForUnlock?.(lightShowAudio);
   const TARGET_BGM_VOLUME = 0.7;
   const DEFAULT_FALLBACK_MS = 72000;
   let audioWanted = false;
@@ -849,10 +850,163 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     group.add(leftSweepMesh);
   }
 
+  // 52.0s..66.0s Mound Finale: Spotlight + Rosin Bag Toss + Windup + 66.0s High-Speed Fastball at Player
+  const moundGroup = new THREE.Group();
+  moundGroup.visible = false;
+  group.add(moundGroup);
+
+  const moundLight = new THREE.PointLight(0xdbeafe, 0, 22, 1.5);
+  moundLight.castShadow = false;
+  moundLight.position.set(0, 1.2, -80.4);
+  moundGroup.add(moundLight);
+
+  const mpCanvas = document.createElement('canvas');
+  mpCanvas.width = 64;
+  mpCanvas.height = 64;
+  const mpCtx = mpCanvas.getContext('2d');
+  const mpGrad = mpCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  mpGrad.addColorStop(0.0, 'rgba(224, 242, 254, 0.85)');
+  mpGrad.addColorStop(0.45, 'rgba(125, 211, 252, 0.35)');
+  mpGrad.addColorStop(1.0, 'rgba(125, 211, 252, 0.0)');
+  mpCtx.fillStyle = mpGrad;
+  mpCtx.fillRect(0, 0, 64, 64);
+  const moundPoolMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(mpCanvas),
+    transparent: true,
+    opacity: 0.75,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const moundPoolMesh = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 9.5), moundPoolMat);
+  moundPoolMesh.rotation.x = -Math.PI / 2;
+  moundPoolMesh.position.set(0, -6.34, -80.4);
+  moundPoolMesh.castShadow = false;
+  moundPoolMesh.receiveShadow = false;
+  moundGroup.add(moundPoolMesh);
+
+  let moundPitcherPivot = new THREE.Group();
+  moundPitcherPivot.position.set(0, -6.4, -80.4);
+  moundGroup.add(moundPitcherPivot);
+  let moundPitcherInner = null;
+
+  group.userData.setPitcherProto = (protoRoot) => {
+    if (moundPitcherInner || !protoRoot) return;
+    const clone = protoRoot.clone();
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        o.castShadow = false;
+        o.receiveShadow = false;
+        box.expandByObject(o);
+      }
+    });
+    if (box.isEmpty()) box.setFromObject(clone);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const scale = size.y > 0.001 ? 1.88 / size.y : 1;
+    clone.scale.multiplyScalar(scale);
+    clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    moundPitcherInner = clone;
+    moundPitcherPivot.add(clone);
+  };
+
+  // Rosin bag + soft white powder puff
+  const rosinBag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.08, 0.18),
+    new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+  );
+  rosinBag.castShadow = false;
+  rosinBag.visible = false;
+  moundGroup.add(rosinBag);
+
+  const rosinCount = 14;
+  const rosinPos = new Float32Array(rosinCount * 3);
+  const rosinSeeds = Array.from({ length: rosinCount }, () => ({
+    vx: (Math.random() - 0.5) * 0.7,
+    vy: 0.4 + Math.random() * 0.8,
+    vz: (Math.random() - 0.5) * 0.7,
+  }));
+  const rosinGeo = new THREE.BufferGeometry();
+  const rosinAttr = new THREE.BufferAttribute(rosinPos, 3);
+  rosinGeo.setAttribute('position', rosinAttr);
+  const rosinMat = new THREE.PointsMaterial({
+    size: 0.28,
+    map: glowTex,
+    color: 0xf8fafc,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const rosinPoints = new THREE.Points(rosinGeo, rosinMat);
+  rosinPoints.frustumCulled = false;
+  rosinPoints.visible = false;
+  moundGroup.add(rosinPoints);
+
+  // Fastball + speed trail (reuses net_gone_baseballs baseball_ccby_hammaadakhtar proto)
+  const fastballGroup = new THREE.Group();
+  fastballGroup.visible = false;
+  group.add(fastballGroup);
+  let fastballMesh = null;
+
+  const trailGeo = new THREE.ConeGeometry(0.18, 3.2, 8, 1, true);
+  trailGeo.translate(0, -1.6, 0);
+  trailGeo.rotateX(Math.PI / 2);
+  const fastballTrail = new THREE.Mesh(
+    trailGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  fastballTrail.castShadow = false;
+  fastballGroup.add(fastballTrail);
+
+  group.userData.setBaseballProto = (protoBall) => {
+    if (fastballMesh || !protoBall) return;
+    fastballMesh = protoBall.clone();
+    fastballMesh.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+      }
+    });
+    fastballGroup.add(fastballMesh);
+  };
+
+  let activeElapsed = 0;
+  let pitchFired = false;
+  let ballActive = false;
+  let ballT = 0;
+  const pitchStart = new THREE.Vector3(0.32, -4.65, -79.2);
+  const pitchTarget = new THREE.Vector3(0, 1.55, -16);
+
   group.userData.resetVisuals = () => {
     ribbonApplied = false;
     prevNowSec = null;
     lastSbDraw = -1;
+    activeElapsed = 0;
+    pitchFired = false;
+    ballActive = false;
+    ballT = 0;
+    moundGroup.visible = false;
+    moundLight.intensity = 0;
+    rosinBag.visible = false;
+    rosinPoints.visible = false;
+    fastballGroup.visible = false;
+    moundPitcherPivot.position.set(0, -6.4, -80.4);
+    moundPitcherPivot.rotation.set(0, 0, 0);
+    moundPitcherPivot.scale.set(1, 1, 1);
     ribbonTex.offset.x = 0;
     leftSbPhotoTex.offset.x = 0;
     leftSbPhotoMat.color.setHex(0xffffff);
@@ -885,7 +1039,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     navigator.maxTouchPoints > 0 ||
     window.matchMedia?.('(pointer: coarse)').matches;
   const sbDrawInterval = isMobileLightShow ? 0.06 : 0.045;
-  group.userData.updateFans = (nowSec) => {
+  group.userData.updateFans = (nowSec, playerPos = null) => {
     for (let i = 0; i < count; i++) {
       const f = fans[i];
       const bob = Math.sin(nowSec * 3.0 + f.phase) * 0.022;
@@ -1082,6 +1236,113 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     if (!audioWanted) startLightShowAudio();
     if (audioWanted && !lightShowAudio.paused && lightShowAudio.volume < TARGET_BGM_VOLUME) {
       lightShowAudio.volume = Math.min(TARGET_BGM_VOLUME, lightShowAudio.volume + dt * 0.7);
+    }
+
+    // 52.0s..66.0s+ Mound Finale synced to audio currentTime (with elapsed fallback)
+    activeElapsed += dt;
+    const songT =
+      !lightShowAudio.paused && lightShowAudio.currentTime > 0
+        ? lightShowAudio.currentTime
+        : activeElapsed;
+
+    if (songT >= 52.0) {
+      moundGroup.visible = true;
+      const pX = playerPos ? playerPos.x : 0;
+      const pZ = playerPos ? playerPos.z : -16;
+      const baseYaw = Math.atan2(pX - 0, pZ - -80.4);
+
+      // Default spotlight & pool on mound; tighten & intensify during 63.5..66.0s
+      let focusT = 0;
+      if (songT >= 63.5 && songT < 66.0) {
+        focusT = (songT - 63.5) / 2.5;
+      } else if (songT >= 66.0) {
+        focusT = 1.0;
+      }
+      moundLight.intensity = 24 + focusT * 20;
+      moundPoolMesh.scale.setScalar(1.0 - focusT * 0.35);
+      moundPoolMat.opacity = 0.65 + focusT * 0.25;
+
+      // 52.4s..55.5s: Rosin bag gentle toss & powder puff
+      if (songT >= 52.4 && songT < 55.5) {
+        const rt = (songT - 52.4) / 2.2;
+        if (rt <= 1.0) {
+          rosinBag.visible = true;
+          rosinBag.position.set(0.28, -5.2 + Math.sin(rt * Math.PI) * 0.95, -80.0);
+          rosinBag.rotation.x += dt * 7;
+          rosinBag.rotation.z += dt * 5;
+        } else {
+          rosinBag.visible = false;
+        }
+        const puffT = Math.max(0, (songT - 52.8) / 2.5);
+        rosinPoints.visible = puffT > 0 && puffT < 1;
+        rosinMat.opacity = (1 - puffT) * 0.72;
+        for (let i = 0; i < rosinCount; i++) {
+          const s = rosinSeeds[i];
+          rosinPos[i * 3] = 0.28 + s.vx * puffT;
+          rosinPos[i * 3 + 1] = -5.1 + s.vy * puffT - puffT * puffT * 0.6;
+          rosinPos[i * 3 + 2] = -80.0 + s.vz * puffT;
+        }
+        rosinAttr.needsUpdate = true;
+      } else {
+        rosinBag.visible = false;
+        rosinPoints.visible = false;
+      }
+
+      // 56.0s..66.0s: Procedural Set -> Leg-lift Coil -> Stride & Snap Delivery
+      if (songT < 56.0) {
+        moundPitcherPivot.position.set(0, -6.4, -80.4);
+        moundPitcherPivot.rotation.set(0, baseYaw, 0);
+        moundPitcherPivot.scale.set(1, 1, 1);
+      } else if (songT < 59.5) {
+        // Set stance crouch
+        const tSet = (songT - 56.0) / 3.5;
+        moundPitcherPivot.position.set(0, -6.4, -80.4);
+        moundPitcherPivot.rotation.set(0.08 * tSet, baseYaw, 0);
+        moundPitcherPivot.scale.set(1, 1 - 0.05 * tSet, 1);
+      } else if (songT < 64.2) {
+        // Leg-lift & back-coil windup
+        const tCoil = (songT - 59.5) / 4.7;
+        const ease = Math.sin(tCoil * Math.PI * 0.5);
+        moundPitcherPivot.position.set(0, -6.4 + 0.14 * ease, -80.4);
+        moundPitcherPivot.rotation.set(-0.15 * ease, baseYaw + 0.52 * ease, -0.08 * ease);
+        moundPitcherPivot.scale.set(1, 0.95 + 0.05 * ease, 1);
+      } else if (songT < 66.0) {
+        // Explosive stride forward & whip arm/torso toward home plate
+        const tStride = (songT - 64.2) / 1.8;
+        const snap = tStride * tStride;
+        moundPitcherPivot.position.set(0, -6.4 + 0.14 * (1 - snap), -80.4 + snap * 0.95);
+        moundPitcherPivot.rotation.set(-0.15 + 0.42 * snap, baseYaw + 0.52 - 1.15 * snap, 0.1 * snap);
+        moundPitcherPivot.scale.set(1, 1, 1);
+      } else {
+        // Follow-through pose
+        moundPitcherPivot.position.set(0, -6.4, -79.45);
+        moundPitcherPivot.rotation.set(0.28, baseYaw - 0.65, 0.12);
+        moundPitcherPivot.scale.set(1, 1, 1);
+      }
+
+      // 66.0s: Fire single high-speed fastball straight at player camera
+      if (songT >= 66.0 && !pitchFired) {
+        pitchFired = true;
+        ballActive = true;
+        ballT = 0;
+        pitchStart.set(0.32, -4.65, -79.2);
+        pitchTarget.set(pX, 1.55, pZ);
+        fastballGroup.visible = true;
+      }
+
+      if (ballActive) {
+        ballT = Math.min(1.0, ballT + dt / 0.34);
+        fastballGroup.position.lerpVectors(pitchStart, pitchTarget, ballT);
+        fastballGroup.lookAt(pitchTarget);
+        if (fastballMesh) {
+          fastballMesh.rotation.x += dt * 28;
+        }
+        if (ballT >= 1.0) {
+          ballActive = false;
+          fastballGroup.visible = false;
+          stadiumHooks.onFastballImpact?.();
+        }
+      }
     }
 
     // Throttled (~22 FPS) right outfield scoreboard CanvasTexture update
