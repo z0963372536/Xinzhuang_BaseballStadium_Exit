@@ -332,8 +332,6 @@ export function createGameLoop({
   new GLTFLoader().load(
     './assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
     (gltf) => {
-      const moundPitcherClone = gltf.scene.clone();
-      lightShowFans.userData.setPitcherProto?.(moundPitcherClone);
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3();
@@ -414,8 +412,6 @@ export function createGameLoop({
   new GLTFLoader().load(
     './assets/baseball_ccby_hammaadakhtar.glb',
     (gltf) => {
-      const moundPitcherClone = gltf.scene.clone();
-      lightShowFans.userData.setPitcherProto?.(moundPitcherClone);
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * Phase 1 + Phase 2 Light Show:
@@ -888,33 +889,38 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
 
   let moundPitcherPivot = new THREE.Group();
   moundPitcherPivot.position.set(0, -6.4, -80.4);
+  moundPitcherPivot.visible = false;
   moundGroup.add(moundPitcherPivot);
   let moundPitcherInner = null;
 
-  group.userData.setPitcherProto = (protoRoot) => {
-    if (moundPitcherInner || !protoRoot) return;
-    const clone = protoRoot.clone();
-    clone.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    clone.traverse((o) => {
-      if (o.isMesh) {
-        o.frustumCulled = false;
-        o.castShadow = false;
-        o.receiveShadow = false;
-        box.expandByObject(o);
-      }
-    });
-    if (box.isEmpty()) box.setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-    const scale = size.y > 0.001 ? 1.88 / size.y : 1;
-    clone.scale.multiplyScalar(scale);
-    clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-    moundPitcherInner = clone;
-    moundPitcherPivot.add(clone);
-  };
+  new GLTFLoader().load(
+    './assets/baseball_man_ccby_3DKK.glb',
+    (gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      root.traverse((o) => {
+        if (o.isMesh) {
+          o.frustumCulled = false;
+          o.castShadow = false;
+          o.receiveShadow = false;
+          box.expandByObject(o);
+        }
+      });
+      if (box.isEmpty()) box.setFromObject(root);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = size.y > 0.001 ? 1.88 / size.y : 1;
+      root.scale.multiplyScalar(scale);
+      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      moundPitcherInner = root;
+      moundPitcherPivot.add(root);
+    },
+    undefined,
+    () => {}
+  );
 
   // Rosin bag + soft white powder puff
   const rosinBag = new THREE.Mesh(
@@ -955,8 +961,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   group.add(fastballGroup);
   let fastballMesh = null;
 
-  const trailGeo = new THREE.ConeGeometry(0.18, 3.2, 8, 1, true);
-  trailGeo.translate(0, -1.6, 0);
+  const trailGeo = new THREE.ConeGeometry(0.14, 2.6, 8, 1, true);
+  trailGeo.translate(0, -1.3, 0);
   trailGeo.rotateX(Math.PI / 2);
   const fastballTrail = new THREE.Mesh(
     trailGeo,
@@ -1000,6 +1006,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     ballActive = false;
     ballT = 0;
     moundGroup.visible = false;
+    moundPitcherPivot.visible = false;
     moundLight.intensity = 0;
     rosinBag.visible = false;
     rosinPoints.visible = false;
@@ -1247,6 +1254,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
 
     if (songT >= 52.0) {
       moundGroup.visible = true;
+      moundPitcherPivot.visible = true;
       const pX = playerPos ? playerPos.x : 0;
       const pZ = playerPos ? playerPos.z : -16;
       const baseYaw = Math.atan2(pX - 0, pZ - -80.4);
@@ -1288,50 +1296,45 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         rosinPoints.visible = false;
       }
 
-      // 56.0s..66.0s: Procedural Set -> Leg-lift Coil -> Stride & Snap Delivery
-      if (songT < 56.0) {
-        moundPitcherPivot.position.set(0, -6.4, -80.4);
+      // 52.0s..63.5s: High-leg-kick stance with gentle breathing bob; 63.5s..66.0s: Lean back -> fast lunge forward
+      if (songT < 63.5) {
+        const breath = Math.sin(songT * 2.4) * 0.025;
+        moundPitcherPivot.position.set(0, -6.4 + breath, -80.4);
         moundPitcherPivot.rotation.set(0, baseYaw, 0);
         moundPitcherPivot.scale.set(1, 1, 1);
-      } else if (songT < 59.5) {
-        // Set stance crouch
-        const tSet = (songT - 56.0) / 3.5;
-        moundPitcherPivot.position.set(0, -6.4, -80.4);
-        moundPitcherPivot.rotation.set(0.08 * tSet, baseYaw, 0);
-        moundPitcherPivot.scale.set(1, 1 - 0.05 * tSet, 1);
-      } else if (songT < 64.2) {
-        // Leg-lift & back-coil windup
-        const tCoil = (songT - 59.5) / 4.7;
-        const ease = Math.sin(tCoil * Math.PI * 0.5);
-        moundPitcherPivot.position.set(0, -6.4 + 0.14 * ease, -80.4);
-        moundPitcherPivot.rotation.set(-0.15 * ease, baseYaw + 0.52 * ease, -0.08 * ease);
-        moundPitcherPivot.scale.set(1, 0.95 + 0.05 * ease, 1);
+      } else if (songT < 65.2) {
+        // 63.5..65.2s: Lean back & crouch slightly to coil
+        const tBack = (songT - 63.5) / 1.7;
+        const ease = Math.sin(tBack * Math.PI * 0.5);
+        moundPitcherPivot.position.set(0, -6.4 - 0.1 * ease, -80.4 - 0.18 * ease);
+        moundPitcherPivot.rotation.set(-0.22 * ease, baseYaw + 0.28 * ease, 0);
+        moundPitcherPivot.scale.set(1, 1 - 0.06 * ease, 1);
       } else if (songT < 66.0) {
-        // Explosive stride forward & whip arm/torso toward home plate
-        const tStride = (songT - 64.2) / 1.8;
-        const snap = tStride * tStride;
-        moundPitcherPivot.position.set(0, -6.4 + 0.14 * (1 - snap), -80.4 + snap * 0.95);
-        moundPitcherPivot.rotation.set(-0.15 + 0.42 * snap, baseYaw + 0.52 - 1.15 * snap, 0.1 * snap);
-        moundPitcherPivot.scale.set(1, 1, 1);
+        // 65.2..66.0s: Explosive forward lunge & pitch release
+        const tFwd = (songT - 65.2) / 0.8;
+        const snap = tFwd * tFwd;
+        moundPitcherPivot.position.set(0, -6.5 + 0.08 * snap, -80.58 + 0.95 * snap);
+        moundPitcherPivot.rotation.set(-0.22 + 0.56 * snap, baseYaw + 0.28 - 0.65 * snap, 0.08 * snap);
+        moundPitcherPivot.scale.set(1, 0.94 + 0.06 * snap, 1);
       } else {
         // Follow-through pose
-        moundPitcherPivot.position.set(0, -6.4, -79.45);
-        moundPitcherPivot.rotation.set(0.28, baseYaw - 0.65, 0.12);
+        moundPitcherPivot.position.set(0, -6.42, -79.63);
+        moundPitcherPivot.rotation.set(0.34, baseYaw - 0.37, 0.08);
         moundPitcherPivot.scale.set(1, 1, 1);
       }
 
-      // 66.0s: Fire single high-speed fastball straight at player camera
+      // 66.0s: Fire single normal-sized fastball straight at player camera
       if (songT >= 66.0 && !pitchFired) {
         pitchFired = true;
         ballActive = true;
         ballT = 0;
-        pitchStart.set(0.32, -4.65, -79.2);
+        pitchStart.set(0.38, -4.65, -79.4);
         pitchTarget.set(pX, 1.55, pZ);
         fastballGroup.visible = true;
       }
 
       if (ballActive) {
-        ballT = Math.min(1.0, ballT + dt / 0.34);
+        ballT = Math.min(1.0, ballT + dt / 0.32);
         fastballGroup.position.lerpVectors(pitchStart, pitchTarget, ballT);
         fastballGroup.lookAt(pitchTarget);
         if (fastballMesh) {
