@@ -894,7 +894,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   let moundPitcherInner = null;
 
   new GLTFLoader().load(
-    './assets/baseball_man_ccby_3DKK.glb',
+    `${import.meta.env.BASE_URL}assets/baseball_man_ccby_3DKK.glb`,
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);

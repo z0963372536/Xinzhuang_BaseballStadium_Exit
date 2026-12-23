@@ -409,37 +409,50 @@ export function createGameLoop({
     }
   }
 
-  new GLTFLoader().load(
-    './assets/baseball_ccby_hammaadakhtar.glb',
-    (gltf) => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-      const scale = 0.30 / maxDim; // ~30cm baseball: clearly visible without looking oversized
+  const baseballPreloadPromise = new Promise((resolve) => {
+    new GLTFLoader().load(
+      `${import.meta.env.BASE_URL}assets/baseball_ccby_hammaadakhtar.glb`,
+      (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+        const scale = 0.30 / maxDim; // ~30cm baseball: clearly visible without looking oversized
 
-      const proto = new THREE.Group();
-      root.scale.multiplyScalar(scale);
-      root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
-      proto.add(root);
-      lightShowFans.userData.setBaseballProto?.(proto);
+        const proto = new THREE.Group();
+        root.scale.multiplyScalar(scale);
+        root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+        root.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = false;
+          }
+        });
+        proto.add(root);
+        lightShowFans.userData.setBaseballProto?.(proto);
 
-      const ball = proto.clone();
-      flyingBallsGroup.add(ball);
-      flyingBalls.push({
-        mesh: ball,
-        origin: { x: 4.5, y: -4.2, z: -76 },
-        targetX: 0,
-        targetZ: -14,
-      });
-    },
-    undefined,
-    () => {}
-  );
+        const ball = proto.clone();
+        flyingBallsGroup.add(ball);
+        flyingBalls.push({
+          mesh: ball,
+          origin: { x: 4.5, y: -4.2, z: -76 },
+          targetX: 0,
+          targetZ: -14,
+        });
+        console.info('[Preload] Loaded baseball_ccby_hammaadakhtar.glb');
+        resolve();
+      },
+      undefined,
+      (err) => {
+        console.error('[Preload] Failed baseball_ccby_hammaadakhtar.glb', err);
+        resolve();
+      }
+    );
+  });
 
   function activateScoreboardAnomaly() {
     if (!groups.infield?.userData.sbScreenMat) return;
@@ -1018,7 +1031,7 @@ export function createGameLoop({
   startIntro();
 
   return {
-    readyPromise: extraAnomalies.preloadPromise,
+    readyPromise: Promise.all([extraAnomalies.preloadPromise, baseballPreloadPromise]),
     getDebugState() {
       return {
         inning: state.inning,
