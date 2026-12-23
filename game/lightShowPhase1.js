@@ -914,7 +914,8 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       box.getCenter(center);
       const scale = size.y > 0.001 ? 1.88 / size.y : 1;
       root.scale.multiplyScalar(scale);
-      root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      root.rotation.y = Math.PI;
+      root.position.set(center.x * scale, -box.min.y * scale, center.z * scale);
       moundPitcherInner = root;
       moundPitcherPivot.add(root);
     },
