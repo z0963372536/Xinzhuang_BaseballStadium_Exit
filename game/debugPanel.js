@@ -172,9 +172,9 @@ export function mountDebugPanel(gameLoop, cameraDebug) {
       <input id="dbgMobileBoost" type="range" min="1.0" max="3.5" step="0.1" value="1.9" style="padding:0;" />
       <div class="dbg-row" style="align-items:center;">
         <label class="dbg-label" for="dbgMobileFieldBoost">手機球場內亮度</label>
-        <span class="dbg-val" id="dbgMobileFieldBoostVal">1.60x</span>
+        <span class="dbg-val" id="dbgMobileFieldBoostVal">1.80x</span>
       </div>
-      <input id="dbgMobileFieldBoost" type="range" min="1.0" max="3.5" step="0.1" value="1.6" style="padding:0;" />
+      <input id="dbgMobileFieldBoost" type="range" min="1.0" max="3.5" step="0.1" value="1.8" style="padding:0;" />
     </div>
   `;
 

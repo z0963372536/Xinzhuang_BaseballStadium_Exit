@@ -51,7 +51,16 @@ function recordEncounteredAnomaly(id) {
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
  */
-export function createGameLoop({ scene, player, materials, groups, ui, isMobile = false, fieldLights = null }) {
+export function createGameLoop({
+  scene,
+  player,
+  materials,
+  groups,
+  ui,
+  isMobile = false,
+  fieldLights = null,
+  setLightShowFov = null,
+}) {
   const nightAmbience = createNightAmbience();
 
   // Shared mobile Audio unlock registry (unlocks all anomaly Audio elements on first user gesture)
@@ -179,7 +188,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
   let mobileCorridorBoostFactor = 1.9;
-  let mobileFieldBoostFactor = 1.6;
+  let mobileFieldBoostFactor = 1.8;
   const baseHemiInt = fieldLights?.hemiLight ? fieldLights.hemiLight.intensity : 0.32;
   const baseSunInt = fieldLights?.sunLight ? fieldLights.sunLight.intensity : 0.22;
   const baseSpotInt = fieldLights?.fieldSpot ? fieldLights.fieldSpot.intensity : 180;
@@ -546,6 +555,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     flyingBallsActive = false;
     flyingBallsGroup.visible = false;
     lightShowFans.visible = false;
+    setLightShowFov?.(false);
     if (lightShowFans.userData.resetVisuals) lightShowFans.userData.resetVisuals();
     extraAnomalies.clear();
     if (groups.infield?.userData.netGroup) {
@@ -682,6 +692,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     } else if (pick === 'light_show_phase1') {
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
+      setLightShowFov?.(true);
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
@@ -1026,7 +1037,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
       }
     },
     setMobileFieldBoostFactor(factor) {
-      mobileFieldBoostFactor = Math.max(1.0, Math.min(3.5, Number(factor) || 1.6));
+      mobileFieldBoostFactor = Math.max(1.0, Math.min(3.5, Number(factor) || 1.8));
       const normalField =
         !state.hasAnomaly ||
         (state.anomalyId !== 'light_show_phase1' &&

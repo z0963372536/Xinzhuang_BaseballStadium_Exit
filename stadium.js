@@ -86,7 +86,10 @@ async function init() {
     0.1,
     420
   );
+  let basePortraitHFov = 60;
+  let desiredPortraitHFov = 60;
   let portraitTargetHFov = 60;
+  let lightShowFovActive = false;
   function updateCameraFov() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.aspect = aspect;
@@ -260,6 +263,11 @@ async function init() {
     materials,
     isMobile,
     fieldLights: { hemiLight, sunLight, fieldSpot },
+    setLightShowFov: (active) => {
+      if (!isMobile) return;
+      lightShowFovActive = !!active;
+      desiredPortraitHFov = lightShowFovActive ? 90 : basePortraitHFov;
+    },
     groups: {
       concourse: concourseGroup,
       pillars: pillarsGroup,
@@ -308,16 +316,24 @@ async function init() {
 
     player.update(dt);
     gameLoop.update(dt, now * 0.001);
+    if (Math.abs(portraitTargetHFov - desiredPortraitHFov) > 0.05) {
+      portraitTargetHFov += (desiredPortraitHFov - portraitTargetHFov) * Math.min(1, dt * 4.5);
+      updateCameraFov();
+    }
     renderer.render(scene, camera);
   }
 
   if (import.meta.env.DEV) {
     import('./game/debugPanel.js').then(({ mountDebugPanel }) => {
       mountDebugPanel(gameLoop, {
-        getPortraitHFov: () => portraitTargetHFov,
+        getPortraitHFov: () => basePortraitHFov,
         setPortraitHFov: (v) => {
-          portraitTargetHFov = v;
-          updateCameraFov();
+          basePortraitHFov = v;
+          if (!lightShowFovActive) {
+            desiredPortraitHFov = v;
+            portraitTargetHFov = v;
+            updateCameraFov();
+          }
         },
       });
     });
