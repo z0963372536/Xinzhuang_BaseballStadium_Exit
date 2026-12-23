@@ -410,14 +410,56 @@ export function buildConcourse(scene, materials) {
     }
   };
 
+  // Soft cool-white floor glow decals for mobile normal state (replaces expensive extra SpotLights)
+  const mpCanvas = document.createElement('canvas');
+  mpCanvas.width = 64;
+  mpCanvas.height = 64;
+  const mpCtx = mpCanvas.getContext('2d');
+  const mpGrad = mpCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  mpGrad.addColorStop(0.0, 'rgba(226, 236, 250, 0.42)');
+  mpGrad.addColorStop(0.45, 'rgba(200, 218, 244, 0.16)');
+  mpGrad.addColorStop(1.0, 'rgba(180, 205, 240, 0.0)');
+  mpCtx.fillStyle = mpGrad;
+  mpCtx.fillRect(0, 0, 64, 64);
+  const mobilePoolMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(mpCanvas),
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const mobilePoolGeo = new THREE.PlaneGeometry(7.2, 7.2);
+  const mobilePoolGroup = new THREE.Group();
+  mobilePoolGroup.visible = false;
+  group.add(mobilePoolGroup);
+  for (const idx of [2, 5, 9, 12, 17, 20, 24, 27]) {
+    const entry = corridorBeamLights[idx];
+    if (!entry) continue;
+    const pool = new THREE.Mesh(mobilePoolGeo, mobilePoolMat);
+    pool.position.set(entry.mid.x, 0.015, entry.mid.z);
+    pool.rotation.x = -Math.PI / 2;
+    pool.castShadow = false;
+    pool.receiveShadow = false;
+    mobilePoolGroup.add(pool);
+  }
+
   group.userData.setMobileCorridorBoost = (boost, factor = 1.9) => {
+    mobilePoolGroup.visible = !!boost;
+    mobilePoolMat.opacity = Math.min(0.88, Math.max(0.15, 0.28 * factor));
     for (const entry of corridorBeamLights) {
       const sp = entry.spot;
       if (sp.userData.baseIntensity === undefined) {
         sp.userData.baseIntensity = sp.intensity;
       }
-      if (boost && sp.visible && sp.userData.baseIntensity > 0) {
-        sp.intensity = sp.userData.baseIntensity * factor;
+      if (boost) {
+        if (entry.isFixedOn) {
+          // Cap home-plate beacon so elevator lobby isn't overexposed; keep gentle A11-style pool
+          const isHome = entry.index === 14 || entry.index === 15;
+          sp.intensity = isHome ? 10 : Math.min(11, sp.userData.baseIntensity * 1.15);
+        } else {
+          // Turn off extra random SpotLights on mobile (replaced by zero-cost floor glow decals)
+          sp.intensity = 0;
+        }
       } else {
         sp.intensity = sp.userData.baseIntensity;
       }
