@@ -102,7 +102,7 @@ async function init() {
   updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.26 : 0.09);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.32 : 0.09);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0x384b6b, isMobile ? 0.22 : 0.12);
@@ -259,6 +259,7 @@ async function init() {
     player,
     materials,
     isMobile,
+    fieldLights: { hemiLight, sunLight, fieldSpot },
     groups: {
       concourse: concourseGroup,
       pillars: pillarsGroup,

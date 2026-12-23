@@ -51,7 +51,7 @@ function recordEncounteredAnomaly(id) {
 /**
  * 9-Inning Exit-8 Style Loop & Anomaly Controller for Xinzhuang Stadium 2F.
  */
-export function createGameLoop({ scene, player, materials, groups, ui, isMobile = false }) {
+export function createGameLoop({ scene, player, materials, groups, ui, isMobile = false, fieldLights = null }) {
   const nightAmbience = createNightAmbience();
 
   // Shared mobile Audio unlock registry (unlocks all anomaly Audio elements on first user gesture)
@@ -179,6 +179,20 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
   // Cache original emissive/color values we may mutate during anomalies
   const origLightColor = materials.lightStripMat.color.clone();
   let mobileCorridorBoostFactor = 1.9;
+  let mobileFieldBoostFactor = 1.6;
+  const baseHemiInt = fieldLights?.hemiLight ? fieldLights.hemiLight.intensity : 0.32;
+  const baseSunInt = fieldLights?.sunLight ? fieldLights.sunLight.intensity : 0.22;
+  const baseSpotInt = fieldLights?.fieldSpot ? fieldLights.fieldSpot.intensity : 180;
+
+  function applyMobileFieldBoost(enabled) {
+    if (!isMobile || !fieldLights) return;
+    const f = enabled ? mobileFieldBoostFactor : 1.0;
+    if (fieldLights.hemiLight) fieldLights.hemiLight.intensity = baseHemiInt * f;
+    if (fieldLights.sunLight) fieldLights.sunLight.intensity = baseSunInt * f;
+    if (fieldLights.fieldSpot) fieldLights.fieldSpot.intensity = baseSpotInt * (enabled ? 0.85 + 0.35 * f : 1.0);
+    scene.environmentIntensity = origEnvIntensity * (enabled ? 0.8 + 0.25 * f : 1.0);
+  }
+
   let marqueeHoldTimer = 2.0;
   let marqueeScrollTime = 0;
   const isMobileMarquee =
@@ -553,6 +567,7 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     elevBeacon.intensity = 0;
     anomalyPointLight.intensity = 0;
     redCorridorPointLight.intensity = 0;
+    applyMobileFieldBoost(false);
     groups.concourse?.userData.setMobileCorridorBoost?.(false);
     groups.concourse?.userData.setCorridorRedMode?.(false);
     scene.environmentIntensity = origEnvIntensity;
@@ -651,10 +666,12 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     } else if (pick === 'service_desk_figure') {
       extraAnomalies.activateServiceDeskFigure();
     } else if (pick === 'outfield_light_tower_on') {
+      applyMobileFieldBoost(false);
       extraAnomalies.activateOutfieldTower();
     } else if (pick === 'floor_pattern_blue') {
       extraAnomalies.activateFloorBlue();
     } else if (pick === 'heavy_thunderstorm') {
+      applyMobileFieldBoost(false);
       extraAnomalies.activateThunderstorm();
     } else if (pick === 'burning_trash_can') {
       extraAnomalies.activateBurningTrashCan();
@@ -663,10 +680,12 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
     } else if (pick === 'sweeping_worker') {
       extraAnomalies.activateSweepingWorker();
     } else if (pick === 'light_show_phase1') {
+      applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
       cacheAndDimStadium(0.18, 0.075, 0.22);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
+      applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
       // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
       scene.traverse((obj) => {
@@ -758,6 +777,16 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
           state.anomalyId !== 'blackout_elevator'))
     ) {
       groups.concourse?.userData.setMobileCorridorBoost?.(true, mobileCorridorBoostFactor);
+    }
+    if (
+      isMobile &&
+      (!state.hasAnomaly ||
+        (state.anomalyId !== 'light_show_phase1' &&
+          state.anomalyId !== 'blackout_elevator' &&
+          state.anomalyId !== 'heavy_thunderstorm' &&
+          state.anomalyId !== 'outfield_light_tower_on'))
+    ) {
+      applyMobileFieldBoost(true);
     }
 
     // Spawn inside the elevator cab facing out toward the lobby & concourse; doors slide open!
@@ -994,6 +1023,18 @@ export function createGameLoop({ scene, player, materials, groups, ui, isMobile 
           state.anomalyId !== 'blackout_elevator');
       if (isMobile && normalLighting) {
         groups.concourse?.userData.setMobileCorridorBoost?.(true, mobileCorridorBoostFactor);
+      }
+    },
+    setMobileFieldBoostFactor(factor) {
+      mobileFieldBoostFactor = Math.max(1.0, Math.min(3.5, Number(factor) || 1.6));
+      const normalField =
+        !state.hasAnomaly ||
+        (state.anomalyId !== 'light_show_phase1' &&
+          state.anomalyId !== 'blackout_elevator' &&
+          state.anomalyId !== 'heavy_thunderstorm' &&
+          state.anomalyId !== 'outfield_light_tower_on');
+      if (isMobile && normalField) {
+        applyMobileFieldBoost(true);
       }
     },
     forceRound(anomalyId, targetInning) {
