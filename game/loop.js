@@ -1219,13 +1219,18 @@ export function createGameLoop({
 
       // Throttled (~18 FPS) & distance-culled exterior elevator lintel LED marquee
       if (exteriorInningMarquee) {
-        extMarqueeScrollTime += dt;
+        const isPrePatrol =
+          state.phase === 'intro_walk' ||
+          state.phase === 'intro_closing' ||
+          state.phase === 'intro_panel';
+        if (!isPrePatrol) extMarqueeScrollTime += dt;
         const distElev = Math.hypot(pos.x, pos.z - -7.4);
-        const inningKey = state.finished || state.inning > 9 ? 99 : state.inning;
-        if (
-          distElev < 28 &&
-          (lastExtMqDraw < 0 || inningKey !== lastExtMqInning || nowSec - lastExtMqDraw >= 0.055)
-        ) {
+        const inningKey = isPrePatrol ? '2F' : state.finished || state.inning > 9 ? 99 : state.inning;
+        const needsRedraw =
+          lastExtMqDraw < 0 ||
+          inningKey !== lastExtMqInning ||
+          (!isPrePatrol && nowSec - lastExtMqDraw >= 0.055);
+        if (distElev < 28 && needsRedraw) {
           lastExtMqDraw = nowSec;
           lastExtMqInning = inningKey;
           const eCtx = exteriorInningMarquee.canvas.getContext('2d');
@@ -1239,19 +1244,25 @@ export function createGameLoop({
             eCtx.lineTo(512, gy);
             eCtx.stroke();
           }
-          const ordMap = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH'];
-          const extMsg =
-            inningKey === 99
-              ? '   ●   GAME SET   |   比賽結束   ●   '
-              : `   ●   目前局數：第 ${state.inning} 局   |   ${ordMap[Math.max(0, Math.min(8, state.inning - 1))]} INNING   ●   `;
-          eCtx.font = 'bold 34px "Noto Sans TC", monospace';
           eCtx.fillStyle = '#fb923c';
-          eCtx.textAlign = 'left';
           eCtx.textBaseline = 'middle';
-          const tw = eCtx.measureText(extMsg).width;
-          const off = (extMarqueeScrollTime * 85) % tw;
-          eCtx.fillText(extMsg, 24 - off, 50);
-          eCtx.fillText(extMsg, 24 + tw - off, 50);
+          if (isPrePatrol) {
+            eCtx.font = 'bold 54px "Noto Sans TC", monospace';
+            eCtx.textAlign = 'center';
+            eCtx.fillText('2F', 256, 50);
+          } else {
+            const ordMap = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH'];
+            const extMsg =
+              inningKey === 99
+                ? '   ●   GAME SET   |   比賽結束   ●   '
+                : `   ●   目前局數：第 ${state.inning} 局   |   ${ordMap[Math.max(0, Math.min(8, state.inning - 1))]} INNING   ●   `;
+            eCtx.font = 'bold 34px "Noto Sans TC", monospace';
+            eCtx.textAlign = 'left';
+            const tw = eCtx.measureText(extMsg).width;
+            const off = (extMarqueeScrollTime * 85) % tw;
+            eCtx.fillText(extMsg, 24 - off, 50);
+            eCtx.fillText(extMsg, 24 + tw - off, 50);
+          }
           exteriorInningMarquee.tex.needsUpdate = true;
         }
       }
