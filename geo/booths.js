@@ -68,6 +68,110 @@ export function buildBooths(scene, materials) {
     roughness: 0.4,
   });
 
+  // Shared 2000x2000 kanban.webp Texture Atlas (single GPU image, sliced via UV repeat/offset)
+  const kanbanTextures = [];
+  const kanbanBaseTex = new THREE.TextureLoader().load(
+    `${import.meta.env.BASE_URL}assets/kanban.webp`,
+    (loaded) => {
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.wrapS = THREE.ClampToEdgeWrapping;
+      loaded.wrapT = THREE.ClampToEdgeWrapping;
+      loaded.generateMipmaps = false;
+      loaded.minFilter = THREE.LinearFilter;
+      loaded.magFilter = THREE.LinearFilter;
+      for (const kt of kanbanTextures) {
+        kt.image = loaded.image;
+        kt.generateMipmaps = false;
+        kt.minFilter = THREE.LinearFilter;
+        kt.magFilter = THREE.LinearFilter;
+        kt.needsUpdate = true;
+      }
+    }
+  );
+  kanbanBaseTex.colorSpace = THREE.SRGBColorSpace;
+  kanbanBaseTex.generateMipmaps = false;
+  kanbanBaseTex.minFilter = THREE.LinearFilter;
+  kanbanBaseTex.magFilter = THREE.LinearFilter;
+
+  function makeKanbanMat(u, v, w, h) {
+    const t = kanbanBaseTex.clone();
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.repeat.set(w, h);
+    t.offset.set(u, v);
+    t.needsUpdate = true;
+    kanbanTextures.push(t);
+    return new THREE.MeshBasicMaterial({ map: t, color: 0xd8dee9 });
+  }
+
+  const ROW_H = 1 / 15;
+  const rectCrop = (col, row) => {
+    if (col === 0 && row === 2) {
+      // 起飛雞 訂餐/取餐: slightly higher top boundary so "訂" & Korean header are never clipped
+      return { u: 0.003, v: 1 - 3 * ROW_H + 0.001, w: 0.306, h: ROW_H - 0.0022 };
+    }
+    if (col === 0 && row === 3) {
+      // 悍美樂: shifted down slightly to drop top red border & show full bottom "悍美樂" text
+      return { u: 0.003, v: 1 - 4 * ROW_H - 0.0035, w: 0.306, h: ROW_H - 0.0055 };
+    }
+    const padTop = 0.0048;
+    const padBot = row === 10 ? 0.0002 : row === 7 ? 0.0008 : 0.0025;
+    return {
+      u: col === 0 ? 0.003 : 0.316,
+      v: 1 - (row + 1) * ROW_H + padBot - 0.0012,
+      w: 0.306,
+      h: ROW_H - padTop - padBot,
+    };
+  };
+
+  // Far-right 12x 1:1 logo column (x = 1868..2000, y = 294..1878 in 2000x2000 kanban.webp)
+  const RIGHT_SQ_TOP = 294 / 2000;
+  const RIGHT_SQ_SIZE = 132 / 2000;
+  const rightLogoCrop = (idx) => ({
+    u: 1 - RIGHT_SQ_SIZE + 0.003,
+    v: 1 - (RIGHT_SQ_TOP + (idx + 1) * RIGHT_SQ_SIZE) + 0.003,
+    w: RIGHT_SQ_SIZE - 0.006,
+    h: RIGHT_SQ_SIZE - 0.006,
+  });
+
+  const SHOP_KANBAN_CONFIG = {
+    25: { upper: rectCrop(0, 3), lower: rectCrop(0, 3), lowerBg: 0x022964, logo: rightLogoCrop(2) }, // 悍美樂
+    8:  { upper: rectCrop(0, 7), lower: rectCrop(0, 8), lowerBg: 0xe94446, logo: rightLogoCrop(6) }, // 三壘邊烤肉飯
+    20: { upper: rectCrop(0, 13), lower: rectCrop(0, 13), lowerBg: 0x28262e, logo: rightLogoCrop(11), isBeardChen: true }, // 鬍鬚陳
+    3:  { upper: rectCrop(0, 9), lower: rectCrop(0, 9), lowerBg: 0xba141a, logo: rightLogoCrop(7) }, // SMALL BURGER
+    18: { upper: rectCrop(0, 6), lower: rectCrop(0, 6), lowerBg: 0xe62e49, logo: rightLogoCrop(5) }, // COMEBACK
+    10: { upper: rectCrop(0, 11), lower: rectCrop(0, 11), lowerBg: 0x0a1c3f, logo: rightLogoCrop(9) }, // 悍家 KANYA (與紅中滿互換)
+  };
+
+  const KIOSK_KANBAN_CONFIG = {
+    21: { upper: rectCrop(0, 0), lower: rectCrop(0, 1), logo: rightLogoCrop(1) }, // 起飛雞 (上:黑底 / 下:紅底)
+    24: { rect: rectCrop(0, 4), logo: rightLogoCrop(3) },  // Win's 贏事
+    27: { rect: rectCrop(0, 5), logo: rightLogoCrop(4) },  // 爭先 RUN RUN
+    7:  { rect: rectCrop(0, 10), logo: rightLogoCrop(8) }, // 紅中滿 紅心雞蛋糕 (與悍家互換)
+    4:  { rect: rectCrop(0, 12), logo: rightLogoCrop(10) },// 續投香香雞
+    1:  { rect: rectCrop(1, 0), logo: rightLogoCrop(0) },  // 樂投樂 -XinZhuangPark-
+  };
+
+  const beardChenNormalRectMat = makeKanbanMat(...Object.values(rectCrop(0, 13)));
+  const beardChenSantaRectMat = makeKanbanMat(...Object.values(rectCrop(0, 14)));
+  const beardChenNormalLogoMat = makeKanbanMat(...Object.values(rightLogoCrop(11)));
+  const beardChenSantaLogoMat = makeKanbanMat(0.004, 1 - 15 * ROW_H + 0.003, 0.058, 0.058);
+  const beardChenRectMeshes = [];
+  const beardChenLogoMeshes = [];
+
+  group.userData.setBeardChenSanta = (isSanta) => {
+    for (const m of beardChenRectMeshes) {
+      m.material = isSanta ? beardChenSantaRectMat : beardChenNormalRectMat;
+    }
+    for (const m of beardChenLogoMeshes) {
+      m.material = isSanta ? beardChenSantaLogoMat : beardChenNormalLogoMat;
+    }
+  };
+
   // 1. Home-plate Grand Entrance & Elevator Core (bays 13-15, 左2..左1..右1..右2)
   group.add(
     createHomePlateEntrance(
@@ -104,6 +208,7 @@ export function buildBooths(scene, materials) {
     const isDimlyLit = bayIdx === 10 || bayIdx === 20;
     // Place each shop's pillar signboard on the pillar NOT occupied by an adjacent under-stair kiosk
     const useP1 = bayIdx === 8 || bayIdx === 25;
+    const shopCfg = SHOP_KANBAN_CONFIG[bayIdx];
     const booth = createRecessedShopBooth(p0, p1, {
       whiteTileWallMat,
       awningMat,
@@ -112,10 +217,32 @@ export function buildBooths(scene, materials) {
       steelDoorMat,
       menuGlowMat: isDimlyLit ? menuGlowMat : menuOffMat,
       signBlankMat,
-      roundLightMat: isDimlyLit ? roundLightMat : roundDimMat,
+      roundLightMat: signBlankMat,
       concreteMat: materials.concreteMat,
       steelMat: materials.steelMat,
       shopLightIntensity: isDimlyLit ? 1.15 : 0,
+      kanbanUpperMat: shopCfg
+        ? shopCfg.isBeardChen
+          ? beardChenNormalRectMat
+          : makeKanbanMat(shopCfg.upper.u, shopCfg.upper.v, shopCfg.upper.w, shopCfg.upper.h)
+        : null,
+      kanbanLowerMat: shopCfg
+        ? shopCfg.isBeardChen
+          ? beardChenNormalRectMat
+          : makeKanbanMat(shopCfg.lower.u, shopCfg.lower.v, shopCfg.lower.w, shopCfg.lower.h)
+        : null,
+      kanbanLowerBgColor: shopCfg ? shopCfg.lowerBg : 0x1a1e26,
+      kanbanLogoMat: shopCfg
+        ? shopCfg.isBeardChen
+          ? beardChenNormalLogoMat
+          : makeKanbanMat(shopCfg.logo.u, shopCfg.logo.v, shopCfg.logo.w, shopCfg.logo.h)
+        : null,
+      onBeardChenMeshes: shopCfg?.isBeardChen
+        ? (rectMs, logoMs) => {
+            beardChenRectMeshes.push(...rectMs);
+            beardChenLogoMeshes.push(...logoMs);
+          }
+        : null,
     }, useP1);
     group.add(booth);
   }
@@ -154,13 +281,21 @@ export function buildBooths(scene, materials) {
     const p1 = PILLAR_PAIRS[cfg.bayIdx + 1];
     if (!p0 || !p1) continue;
 
+    const kioskCfg = KIOSK_KANBAN_CONFIG[cfg.bayIdx];
+    const kUpper = kioskCfg ? kioskCfg.upper || kioskCfg.rect : null;
+    const kLower = kioskCfg ? kioskCfg.lower || kioskCfg.rect : null;
     group.add(
       createUnderStairKiosk(p0, p1, cfg.anchorT, cfg.stairDir, {
         counterBaseMat,
         walnutMat,
         awningMat,
         blackSteelMat,
-        roundLightMat,
+        roundLightMat: signBlankMat,
+        kanbanRectMat: kUpper ? makeKanbanMat(kUpper.u, kUpper.v, kUpper.w, kUpper.h) : null,
+        kanbanLowerMat: kLower ? makeKanbanMat(kLower.u, kLower.v, kLower.w, kLower.h) : null,
+        kanbanLogoMat: kioskCfg
+          ? makeKanbanMat(kioskCfg.logo.u, kioskCfg.logo.v, kioskCfg.logo.w, kioskCfg.logo.h)
+          : null,
       })
     );
 
@@ -328,6 +463,26 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   fascia.position.set(bodyCenter, 2.32, d * 0.5 + 0.12);
   kGroup.add(fascia);
 
+  if (mats.kanbanRectMat) {
+    const signW = Math.min(w - 0.14, 2.08);
+    const signH = signW / 4.62; // preserve exact kanban cell aspect ratio
+    const kSign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.kanbanRectMat);
+    kSign.position.set(bodyCenter, 2.28, d * 0.5 + 0.22);
+    kSign.castShadow = false;
+    kSign.receiveShadow = false;
+    kGroup.add(kSign);
+
+    // Lower front counter sub-signboard on the kiosk base
+    const kLowerSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(signW, signH),
+      mats.kanbanLowerMat || mats.kanbanRectMat
+    );
+    kLowerSign.position.set(bodyCenter, baseH * 0.52, frontCounterZ + counterD * 0.5 + 0.006);
+    kLowerSign.castShadow = false;
+    kLowerSign.receiveShadow = false;
+    kGroup.add(kLowerSign);
+  }
+
   // Circular glowing lightbox mounted on the closest outer pillar (z = +1.05), projecting into concourse (+Z)
   const nearPillarX = topSign * (baySpan * 0.5);
   const nearPillarZ = 1.05;
@@ -341,7 +496,20 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
   const roundSign = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.1, 24), mats.roundLightMat);
   roundSign.rotation.z = Math.PI / 2;
   roundSign.position.set(nearPillarX, 2.45, nearPillarZ + 0.78);
+  roundSign.castShadow = false;
   kGroup.add(roundSign);
+
+  if (mats.kanbanLogoMat) {
+    const capGeo = new THREE.CircleGeometry(0.255, 24);
+    for (const sSide of [-1, 1]) {
+      const cap = new THREE.Mesh(capGeo, mats.kanbanLogoMat);
+      cap.rotation.y = sSide > 0 ? Math.PI / 2 : -Math.PI / 2;
+      cap.position.set(nearPillarX + sSide * 0.053, 2.45, nearPillarZ + 0.78);
+      cap.castShadow = false;
+      cap.receiveShadow = false;
+      kGroup.add(cap);
+    }
+  }
 
   return kGroup;
 }
@@ -514,14 +682,47 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   counterTop.position.set(shopCenterX, 0.98, -0.45);
   boothGroup.add(counterTop);
 
-  // 4. Glowing blank menu lightboxes above the counter
+  // 4. Upper + Lower signboards preserving exact 4.62:1 cell aspect ratio
+  //    Lower signboard uses a full-width solid color backing plate + centered unstretched signboard
+  const shopRectMeshes = [];
+  const signW = Math.min(shopW - 0.46, 2.45);
+  const signH = signW / 4.62;
+  if (mats.kanbanLowerMat) {
+    const bgW = shopW - 0.24;
+    const bgH = Math.max(signH, 0.56);
+    const lowerBgPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(bgW, bgH),
+      new THREE.MeshBasicMaterial({ color: mats.kanbanLowerBgColor ?? 0x1a1e26 })
+    );
+    lowerBgPlate.position.set(shopCenterX, 0.5, -0.45 + 0.365);
+    lowerBgPlate.castShadow = false;
+    lowerBgPlate.receiveShadow = false;
+    boothGroup.add(lowerBgPlate);
+
+    const lowerSign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.kanbanLowerMat);
+    lowerSign.position.set(shopCenterX, 0.5, -0.45 + 0.373);
+    lowerSign.castShadow = false;
+    lowerSign.receiveShadow = false;
+    boothGroup.add(lowerSign);
+    shopRectMeshes.push(lowerSign);
+  }
+
   const menuBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(shopW - 0.4, 0.54, 0.08),
+    new THREE.BoxGeometry(mats.kanbanUpperMat ? signW : shopW - 0.4, mats.kanbanUpperMat ? signH : 0.54, 0.08),
     mats.menuGlowMat
   );
   menuBoard.position.set(shopCenterX, 2.25, -0.55);
   menuBoard.rotation.x = 0.24;
   boothGroup.add(menuBoard);
+
+  if (mats.kanbanUpperMat) {
+    const upperSign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.kanbanUpperMat);
+    upperSign.position.set(0, 0, 0.044);
+    upperSign.castShadow = false;
+    upperSign.receiveShadow = false;
+    menuBoard.add(upperSign);
+    shopRectMeshes.push(upperSign);
+  }
 
   // 5. Sloped dark charcoal awning (斜雨棚)
   const awning = new THREE.Mesh(
@@ -559,7 +760,25 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   );
   roundBox.rotation.z = Math.PI / 2;
   roundBox.position.set(signPillarX, 2.65, setback + 0.76);
+  roundBox.castShadow = false;
   boothGroup.add(roundBox);
+
+  const logoCaps = [];
+  if (mats.kanbanLogoMat) {
+    const capGeo = new THREE.CircleGeometry(0.255, 24);
+    for (const sSide of [-1, 1]) {
+      const cap = new THREE.Mesh(capGeo, mats.kanbanLogoMat);
+      cap.rotation.y = sSide > 0 ? Math.PI / 2 : -Math.PI / 2;
+      cap.position.set(signPillarX + sSide * 0.053, 2.65, setback + 0.76);
+      cap.castShadow = false;
+      cap.receiveShadow = false;
+      boothGroup.add(cap);
+      logoCaps.push(cap);
+    }
+  }
+  if (mats.onBeardChenMeshes && shopRectMeshes.length > 0) {
+    mats.onBeardChenMeshes(shopRectMeshes, logoCaps);
+  }
 
   return boothGroup;
 }
