@@ -92,7 +92,7 @@ export function buildInfield(scene, materials) {
 
   // Stadium Outfield Light Towers (燈柱) flanking the scoreboards & outer bleachers
   const sbFrameMat = new THREE.MeshStandardMaterial({ color: 0x18202c, roughness: 0.6 });
-  const sbScreenMat = new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.45, metalness: 0.2 });
+  const sbScreenMat = new THREE.MeshBasicMaterial({ color: 0x0d121a, toneMapped: false, fog: false });
   group.userData.sbScreenMat = sbScreenMat;
   group.userData.origSbMap = null;
   const sbLegMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.6 });

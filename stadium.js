@@ -286,6 +286,7 @@ async function init() {
       skipIntroBtn: document.getElementById('skipIntroBtn'),
       elevatorPanel: document.getElementById('elevatorPanel'),
       openingOverlay: document.getElementById('openingOverlay'),
+      controlsHint: document.getElementById('controlsHint'),
     },
   });
 

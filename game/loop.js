@@ -474,10 +474,9 @@ export function createGameLoop({
     const m = groups.infield.userData.sbScreenMat;
     const chosenTex = Math.random() < 0.5 ? bluePowerTex : faFubonTex;
     m.map = chosenTex;
-    m.emissiveMap = chosenTex;
-    m.emissive.setHex(0xffffff);
-    m.emissiveIntensity = 1.45;
     m.color.setHex(0xffffff);
+    m.toneMapped = false;
+    m.fog = false;
     m.needsUpdate = true;
   }
 
@@ -641,8 +640,6 @@ export function createGameLoop({
     if (groups.infield?.userData.sbScreenMat) {
       const m = groups.infield.userData.sbScreenMat;
       m.map = null;
-      m.emissiveMap = null;
-      m.emissive.setHex(0x000000);
       m.color.setHex(0x0d121a);
       m.needsUpdate = true;
     }
@@ -951,6 +948,7 @@ export function createGameLoop({
     state.mistakes = 0;
     if (ui.skipIntroBtn) ui.skipIntroBtn.classList.remove('hidden');
     if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+    if (ui.controlsHint) ui.controlsHint.classList.remove('hidden');
 
     // Start at outermost wing (randomly Left A11 or Right B11), facing inward toward home plate
     const startRight = Math.random() < 0.5;
@@ -982,6 +980,7 @@ export function createGameLoop({
   function finishIntroWithMode(_chosenMode) {
     state.mode = 'both';
     if (ui.elevatorPanel) ui.elevatorPanel.classList.add('hidden');
+    if (ui.controlsHint) ui.controlsHint.classList.remove('hidden');
     if (ui.skipIntroBtn) ui.skipIntroBtn.classList.add('hidden');
 
     state.phase = 'intro_ding';
@@ -1301,6 +1300,7 @@ export function createGameLoop({
           state.phase = 'intro_panel';
           if (document.pointerLockElement) document.exitPointerLock();
           if (ui.elevatorPanel) ui.elevatorPanel.classList.remove('hidden');
+          if (ui.controlsHint) ui.controlsHint.classList.add('hidden');
         }
         return;
       }

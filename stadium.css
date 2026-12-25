@@ -474,7 +474,8 @@ body {
 
 #storySubtitle.hidden,
 #skipIntroBtn.hidden,
-#elevatorPanel.hidden {
+#elevatorPanel.hidden,
+#controlsHint.hidden {
   display: none;
 }
 
@@ -681,6 +682,39 @@ body {
 
 #debugBanner.hidden {
   display: none;
+}
+
+.mobile-br {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-br {
+    display: inline;
+  }
+
+  .opening-text {
+    max-width: 100%;
+    padding: 0 24px;
+  }
+
+  .opening-text p {
+    font-size: 15.5px;
+    line-height: 1.7;
+    letter-spacing: 0.03em;
+    word-break: keep-all;
+    margin-bottom: 10px;
+  }
+
+  #storySubtitle {
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    width: 90vw;
+    max-width: 380px;
+    padding: 10px 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
 }
 
 #fpsMonitor {
