@@ -1337,9 +1337,9 @@ function createInfoDesk(p0, p1, counterTopMat, materials, tvFrameMat, tvScreenMa
   top.position.set(cCenterX, 1.04, 0);
   infoGroup.add(top);
 
-  // Back wall behind Info Desk (navy lower wall + light concrete upper wall, leaving corridor gap near 左3)
-  const wallW = bayLen * 0.78;
-  const wallX = p1Sign * (bayLen * 0.12);
+  // Back wall behind Info Desk (navy lower wall + light concrete upper wall, leaving corridor gap near 左3; trimmed inside 左2 sideWall)
+  const wallW = bayLen * 0.77 - 0.15;
+  const wallX = p1Sign * (bayLen * 0.115 - 0.075);
   const wallZ = -1.55;
   const backLower = new THREE.Mesh(new THREE.BoxGeometry(wallW, 3.55, 0.24), navyMat);
   backLower.position.set(wallX, 1.775, wallZ);
@@ -1637,8 +1637,8 @@ function createRight23Bay(p0, p1, materials) {
   mainWall.position.set(mainWallX, 2.25, wallZ);
   bGroup.add(mainWall);
 
-  const upperLintel = new THREE.Mesh(new THREE.BoxGeometry(bayLen + 0.3, 1.45, 0.24), offWhiteMat);
-  upperLintel.position.set(0, 3.775, wallZ);
+  const upperLintel = new THREE.Mesh(new THREE.BoxGeometry(bayLen, 1.45, 0.24), offWhiteMat);
+  upperLintel.position.set(-p0Sign * 0.15, 3.775, wallZ);
   bGroup.add(upperLintel);
 
   // Enclosed 4.2m-deep interior corridor behind the 右3 doorway (blocks view outside, Photo 629caa64)
