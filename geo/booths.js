@@ -49,6 +49,9 @@ export function buildBooths(scene, materials) {
     roughness: 0.55,
   });
 
+  const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.45, metalness: 0.4 });
+  const tvScreenMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
   const signBlankMat = new THREE.MeshStandardMaterial({
     color: 0x22262e,
     roughness: 0.5,
@@ -225,6 +228,8 @@ export function buildBooths(scene, materials) {
       roundLightMat: signBlankMat,
       concreteMat: materials.concreteMat,
       steelMat: materials.steelMat,
+      tvFrameMat,
+      tvScreenMat,
       shopLightIntensity: isDimlyLit ? 1.15 : 0,
       kanbanUpperMat: shopCfg
         ? shopCfg.isBeardChen
@@ -642,7 +647,7 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   upperFacade.position.set(0, 2.75 + (wallH - 2.75) / 2, -0.15);
   boothGroup.add(upperFacade);
 
-  // Right-side tiled wall panel (next to the booth opening) with stainless steel door & vent
+  // Right-side tiled wall panel (next to the booth opening) with stainless steel door & wall-mounted TV
   const sideW = bayLen - shopW - 0.8;
   if (sideW > 0.5) {
     const sideWall = new THREE.Mesh(
@@ -656,6 +661,32 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.06), mats.steelDoorMat);
     door.position.set(bayLen * 0.5 - sideW * 0.55 - 0.2, 1.05, -0.02);
     boothGroup.add(door);
+
+    // Wall-mounted TV above the grey steel door, aligned with upper signboard height
+    const wallTvX = bayLen * 0.5 - sideW * 0.55 - 0.2;
+    const tvBox = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.06), mats.tvFrameMat);
+    tvBox.position.set(wallTvX, 2.42, 0.02);
+    tvBox.castShadow = false;
+    tvBox.receiveShadow = false;
+    boothGroup.add(tvBox);
+    const tvScr = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), mats.tvScreenMat);
+    tvScr.position.set(wallTvX, 2.42, 0.055);
+    tvScr.castShadow = false;
+    tvScr.receiveShadow = false;
+    boothGroup.add(tvScr);
+  } else {
+    // Open-sided recessed booth (no side wall): hang TV cleanly beside the upper signboard
+    const hangX = Math.min(bayLen * 0.5 - 0.65, shopW * 0.5 - 0.4 + 0.52);
+    const tvBox = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.50, 0.06), mats.tvFrameMat);
+    tvBox.position.set(hangX, 2.35, -0.35);
+    tvBox.castShadow = false;
+    tvBox.receiveShadow = false;
+    boothGroup.add(tvBox);
+    const tvScr = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.42), mats.tvScreenMat);
+    tvScr.position.set(hangX, 2.35, -0.315);
+    tvScr.castShadow = false;
+    tvScr.receiveShadow = false;
+    boothGroup.add(tvScr);
   }
 
   // Side partition walls enclosing the recessed shop
@@ -1694,12 +1725,13 @@ function createRight23Bay(p0, p1, materials) {
 
   const tableMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
   const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.06, 0.74), tableMat);
-  tableTop.position.set(p0Sign * (bayLen * 0.22), 0.74, wallZ + 0.55);
+  const tableCenterX = p0Sign * (bayLen * 0.27);
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 0.74), tableMat);
+  tableTop.position.set(tableCenterX, 0.74, wallZ + 0.55);
   bGroup.add(tableTop);
-  for (const lx of [-0.9, 0.9]) {
+  for (const lx of [-0.65, 0.65]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.64), legMat);
-    leg.position.set(p0Sign * (bayLen * 0.22) + lx, 0.37, wallZ + 0.55);
+    leg.position.set(tableCenterX + lx, 0.37, wallZ + 0.55);
     bGroup.add(leg);
   }
 

@@ -219,7 +219,7 @@ export function buildInfield(scene, materials) {
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa29a89, roughness: 0.48, metalness: 0.42 });
   const flangeMat = new THREE.MeshStandardMaterial({ color: 0xb6ae9c, roughness: 0.45, metalness: 0.48 });
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.4, metalness: 0.5 });
-  const tvScreenMat = new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.35, metalness: 0.25 });
+  const tvScreenMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
   // 3F Ribbon LED Fascia (powered off for after-hours closed stadium)
   const ledRibbonMat = new THREE.MeshStandardMaterial({
@@ -435,21 +435,29 @@ export function buildInfield(scene, materials) {
         group.add(purlin);
       }
 
-      // Hanging broadcast TV monitor facing INTO the concourse (-nx, -nz)
+      // Paired left/right hanging broadcast TV monitors facing INTO the concourse (-nx, -nz)
       if (i % 2 === 0) {
         const tvDist = 2.0;
         const tvT = (frontDist - tvDist) / (frontDist - backDist);
         const tvY = frontY + tvT * (backY - frontY) - 0.45;
-        const tvGroup = new THREE.Group();
-        tvGroup.position.set(midX + nx * tvDist, tvY, midZ + nz * tvDist);
-        tvGroup.lookAt(midX - nx * 4, tvY - 0.8, midZ - nz * 4);
+        for (const sideFrac of [-0.28, 0.28]) {
+          const tx = midX + nx * tvDist + (ex / len) * (len * sideFrac);
+          const tz = midZ + nz * tvDist + (ez / len) * (len * sideFrac);
+          const tvGroup = new THREE.Group();
+          tvGroup.position.set(tx, tvY, tz);
+          tvGroup.lookAt(tx - nx * 4, tvY - 0.8, tz - nz * 4);
 
-        const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.08), tvFrameMat);
-        tvGroup.add(tvBody);
-        const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), tvScreenMat);
-        tvScreen.position.z = 0.045;
-        tvGroup.add(tvScreen);
-        group.add(tvGroup);
+          const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.08), tvFrameMat);
+          tvBody.castShadow = false;
+          tvBody.receiveShadow = false;
+          tvGroup.add(tvBody);
+          const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), tvScreenMat);
+          tvScreen.position.z = 0.045;
+          tvScreen.castShadow = false;
+          tvScreen.receiveShadow = false;
+          tvGroup.add(tvScreen);
+          group.add(tvGroup);
+        }
       }
 
       // 3F Upper molded seats lifted cleanly above the sloped deck
