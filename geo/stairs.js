@@ -112,7 +112,8 @@ export function buildStairs(scene, materials) {
   });
 
   // Semi-circular dark-brown Men's (♂) & Women's (♀) restroom icon textures
-  const makeWcSignMat = (isWomen) => {
+  // flatOnLeft = true -> flat edge at u=0 (left), arc curving right; false -> flat edge at u=1 (right), arc curving left
+  const makeWcSignMat = (isWomen, flatOnLeft) => {
     const wcCanvas = document.createElement('canvas');
     wcCanvas.width = 256;
     wcCanvas.height = 256;
@@ -120,33 +121,40 @@ export function buildStairs(scene, materials) {
     wcCtx.clearRect(0, 0, 256, 256);
     wcCtx.fillStyle = '#2d241e';
     wcCtx.beginPath();
-    wcCtx.arc(0, 128, 120, -Math.PI / 2, Math.PI / 2);
+    if (flatOnLeft) {
+      wcCtx.arc(0, 128, 124, -Math.PI / 2, Math.PI / 2);
+    } else {
+      wcCtx.arc(256, 128, 124, Math.PI / 2, Math.PI * 1.5);
+    }
     wcCtx.fill();
+    const cx = flatOnLeft ? 58 : 198;
     wcCtx.fillStyle = '#ffffff';
     wcCtx.beginPath();
-    wcCtx.arc(54, 82, 14, 0, Math.PI * 2);
+    wcCtx.arc(cx, 78, 15, 0, Math.PI * 2);
     wcCtx.fill();
     if (isWomen) {
       wcCtx.beginPath();
-      wcCtx.moveTo(54, 102);
-      wcCtx.lineTo(32, 162);
-      wcCtx.lineTo(76, 162);
+      wcCtx.moveTo(cx, 99);
+      wcCtx.lineTo(cx - 24, 165);
+      wcCtx.lineTo(cx + 24, 165);
       wcCtx.closePath();
       wcCtx.fill();
-      wcCtx.fillRect(42, 162, 9, 32);
-      wcCtx.fillRect(57, 162, 9, 32);
+      wcCtx.fillRect(cx - 13, 165, 10, 35);
+      wcCtx.fillRect(cx + 3, 165, 10, 35);
     } else {
-      wcCtx.fillRect(38, 102, 32, 54);
-      wcCtx.fillRect(40, 156, 11, 38);
-      wcCtx.fillRect(57, 156, 11, 38);
+      wcCtx.fillRect(cx - 17, 99, 34, 58);
+      wcCtx.fillRect(cx - 15, 157, 12, 42);
+      wcCtx.fillRect(cx + 3, 157, 12, 42);
     }
     const wcTex = new THREE.CanvasTexture(wcCanvas);
     wcTex.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshBasicMaterial({ map: wcTex, transparent: true });
   };
 
-  const wcWomenMat = makeWcSignMat(true);
-  const wcMenMat = makeWcSignMat(false);
+  const wcWomenFlatLeftMat = makeWcSignMat(true, true);
+  const wcWomenFlatRightMat = makeWcSignMat(true, false);
+  const wcMenFlatLeftMat = makeWcSignMat(false, true);
+  const wcMenFlatRightMat = makeWcSignMat(false, false);
 
   for (const bayIdx of [21, 22, 23, 24, 7, 6, 5, 4]) {
     const p0 = PILLAR_PAIRS[bayIdx];
@@ -224,9 +232,14 @@ export function buildStairs(scene, materials) {
       stub.position.set(frontOff, 1.125, -dirSign * 0.55);
       backGroup.add(stub);
 
+      // When dirSign === -1, entrance edge is at +Z (u=0 -> flatOnLeft = true); when dirSign === 1, entrance edge is at -Z (u=1 -> flatOnLeft = false)
+      const flatOnLeft = dirSign < 0;
+      const wcMat = isWomenBay
+        ? flatOnLeft ? wcWomenFlatLeftMat : wcWomenFlatRightMat
+        : flatOnLeft ? wcMenFlatLeftMat : wcMenFlatRightMat;
       const wcSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.15, 1.15),
-        isWomenBay ? wcWomenMat : wcMenMat
+        new THREE.PlaneGeometry(1.55, 1.55),
+        wcMat
       );
       wcSign.rotation.y = Math.PI / 2;
       wcSign.position.set(frontOff + 0.12, 1.25, -dirSign * 0.55);

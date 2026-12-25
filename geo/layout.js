@@ -127,6 +127,32 @@ export function clampToConcourse(x, z) {
     }
   }
 
+  // Extend walkable concourse 4.2m past P0 and P29 up to the outfield end fence & gate frame
+  for (const [endIdx, prevIdx] of [
+    [0, 1],
+    [PILLAR_PAIRS.length - 1, PILLAR_PAIRS.length - 2],
+  ]) {
+    const pEnd = PILLAR_PAIRS[endIdx];
+    const pPrev = PILLAR_PAIRS[prevIdx];
+    const margin = 0.75;
+    const inEnd = lerpPt(pEnd.inner, pEnd.outer, margin / STADIUM_LAYOUT.concourseWidth);
+    const outEnd = lerpPt(pEnd.outer, pEnd.inner, margin / STADIUM_LAYOUT.concourseWidth);
+    const inPrev = lerpPt(pPrev.inner, pPrev.outer, margin / STADIUM_LAYOUT.concourseWidth);
+    const fdx = inEnd.x - inPrev.x;
+    const fdz = inEnd.z - inPrev.z;
+    const fLen = Math.hypot(fdx, fdz) || 1;
+    const extLen = 4.2;
+    const inExt = { x: inEnd.x + (fdx / fLen) * extLen, z: inEnd.z + (fdz / fLen) * extLen };
+    const outExt = { x: outEnd.x + (fdx / fLen) * extLen, z: outEnd.z + (fdz / fLen) * extLen };
+    const pt = closestPointInQuad(x, z, inEnd, inExt, outExt, outEnd);
+    const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestX = pt.x;
+      bestZ = pt.z;
+    }
+  }
+
   // Open up the Home-Plate Grand Entrance lobby (bays 13, 14, 15) while keeping 0.72m clearance
   // from the left blue mural wall (p13 side), right gray wall (p16 side), and 0.85m from shutters
   const lobbyDepth = 4.15;
@@ -154,6 +180,32 @@ export function clampToConcourse(x, z) {
     const d = lerpPt(out0, out1, t0);
 
     const pt = closestPointInQuad(x, z, a, b, c, d);
+    const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestX = pt.x;
+      bestZ = pt.z;
+    }
+  }
+
+  // Extend walkable concourse 4.2m past P0 and P29 up to the outfield end fence & gate frame
+  for (const [endIdx, prevIdx] of [
+    [0, 1],
+    [PILLAR_PAIRS.length - 1, PILLAR_PAIRS.length - 2],
+  ]) {
+    const pEnd = PILLAR_PAIRS[endIdx];
+    const pPrev = PILLAR_PAIRS[prevIdx];
+    const margin = 0.75;
+    const inEnd = lerpPt(pEnd.inner, pEnd.outer, margin / STADIUM_LAYOUT.concourseWidth);
+    const outEnd = lerpPt(pEnd.outer, pEnd.inner, margin / STADIUM_LAYOUT.concourseWidth);
+    const inPrev = lerpPt(pPrev.inner, pPrev.outer, margin / STADIUM_LAYOUT.concourseWidth);
+    const fdx = inEnd.x - inPrev.x;
+    const fdz = inEnd.z - inPrev.z;
+    const fLen = Math.hypot(fdx, fdz) || 1;
+    const extLen = 4.2;
+    const inExt = { x: inEnd.x + (fdx / fLen) * extLen, z: inEnd.z + (fdz / fLen) * extLen };
+    const outExt = { x: outEnd.x + (fdx / fLen) * extLen, z: outEnd.z + (fdz / fLen) * extLen };
+    const pt = closestPointInQuad(x, z, inEnd, inExt, outExt, outEnd);
     const dSq = (pt.x - x) ** 2 + (pt.z - z) ** 2;
     if (dSq < bestDistSq) {
       bestDistSq = dSq;
