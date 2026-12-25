@@ -738,6 +738,35 @@ export function createExtraAnomalies({
   });
   window.addEventListener('focus', unlockAudio);
 
+  // 9. beard_chen_santa: switch Beard Chen rect + circular lightboxes to Santa hat (row 14 & right col idx 12)
+  function activateBeardChenSanta() {
+    groups.booths?.userData.setBeardChenSanta?.(true);
+  }
+
+  // 10. sign_swap_circle: swap one shop's circular lightbox texture with another shop's logo
+  function activateSignSwapCircle() {
+    const entries = groups.booths?.userData.circleLightboxEntries || [];
+    if (entries.length < 2) return;
+    const idxA = Math.floor(Math.random() * entries.length);
+    let idxB = Math.floor(Math.random() * (entries.length - 1));
+    if (idxB >= idxA) idxB += 1;
+    const target = entries[idxA];
+    const donor = entries[idxB];
+    for (const c of target.caps) {
+      c.material = donor.origMat;
+    }
+  }
+
+  // 11. store_open_red: pull up half-shutter on 1 recessed shop revealing crimson interior + subtle sign flicker
+  let activeStoreOpen = null;
+  function activateStoreOpenRed() {
+    const entries = groups.booths?.userData.storeOpenEntries || [];
+    if (entries.length === 0) return;
+    activeStoreOpen = entries[Math.floor(Math.random() * entries.length)];
+    activeStoreOpen.redInnerWall.visible = true;
+    activeStoreOpen.halfShutter.visible = true;
+  }
+
   function clear() {
     if (extraTrashCanMesh) extraTrashCanMesh.visible = false;
     deskActive = false;
@@ -752,6 +781,18 @@ export function createExtraAnomalies({
     workerActive = false;
     workerGroup.visible = false;
     workerLight.intensity = 0;
+
+    groups.booths?.userData.setBeardChenSanta?.(false);
+    const circleEntries = groups.booths?.userData.circleLightboxEntries || [];
+    for (const e of circleEntries) {
+      for (const c of e.caps) c.material = e.origMat;
+    }
+    if (activeStoreOpen) {
+      activeStoreOpen.redInnerWall.visible = false;
+      activeStoreOpen.halfShutter.visible = false;
+      if (activeStoreOpen.upperMat) activeStoreOpen.upperMat.color.setHex(0xd8dee9);
+      activeStoreOpen = null;
+    }
 
     for (const entry of activeTowerEntries) {
       entry.bulbs.material = entry.origMat;
@@ -794,7 +835,11 @@ export function createExtraAnomalies({
   }
 
   function update(dt, nowSec, playerPos) {
-    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound) return;
+    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound && !activeStoreOpen) return;
+    if (activeStoreOpen && activeStoreOpen.upperMat) {
+      const flick = Math.sin(nowSec * 19.0) * Math.sin(nowSec * 7.3);
+      activeStoreOpen.upperMat.color.setHex(flick > 0.45 ? 0x6b2025 : 0xffb4b4);
+    }
     if (deskActive && !deskVanished && serviceDeskFigure && deskAnchor) {
       const dx = deskAnchor.x - playerPos.x;
       const dz = deskAnchor.z - playerPos.z;
@@ -926,6 +971,9 @@ export function createExtraAnomalies({
     activateBurningTrashCan,
     activateOutfieldSittingPerson,
     activateSweepingWorker,
+    activateBeardChenSanta,
+    activateSignSwapCircle,
+    activateStoreOpenRed,
     clear,
     update,
   };

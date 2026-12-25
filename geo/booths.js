@@ -128,14 +128,15 @@ export function buildBooths(scene, materials) {
     };
   };
 
-  // Far-right 12x 1:1 logo column (x = 1868..2000, y = 294..1878 in 2000x2000 kanban.webp)
+  // Far-right 13x 1:1 logo column (x = 1868..2000, y = 294..2000 in 2000x2000 kanban.webp; idx 12 = Beard Chen Santa)
   const RIGHT_SQ_TOP = 294 / 2000;
-  const RIGHT_SQ_SIZE = 132 / 2000;
+  const RIGHT_SQ_H = (2000 - 294) / 13 / 2000;
+  const RIGHT_SQ_W = 132 / 2000;
   const rightLogoCrop = (idx) => ({
-    u: 1 - RIGHT_SQ_SIZE + 0.003,
-    v: 1 - (RIGHT_SQ_TOP + (idx + 1) * RIGHT_SQ_SIZE) + 0.003,
-    w: RIGHT_SQ_SIZE - 0.006,
-    h: RIGHT_SQ_SIZE - 0.006,
+    u: 1 - RIGHT_SQ_W + 0.003,
+    v: 1 - (RIGHT_SQ_TOP + (idx + 1) * RIGHT_SQ_H) + 0.003,
+    w: RIGHT_SQ_W - 0.006,
+    h: RIGHT_SQ_H - 0.006,
   });
 
   const SHOP_KANBAN_CONFIG = {
@@ -159,9 +160,13 @@ export function buildBooths(scene, materials) {
   const beardChenNormalRectMat = makeKanbanMat(...Object.values(rectCrop(0, 13)));
   const beardChenSantaRectMat = makeKanbanMat(...Object.values(rectCrop(0, 14)));
   const beardChenNormalLogoMat = makeKanbanMat(...Object.values(rightLogoCrop(11)));
-  const beardChenSantaLogoMat = makeKanbanMat(0.004, 1 - 15 * ROW_H + 0.003, 0.058, 0.058);
+  const beardChenSantaLogoMat = makeKanbanMat(...Object.values(rightLogoCrop(12)));
   const beardChenRectMeshes = [];
   const beardChenLogoMeshes = [];
+  const circleLightboxEntries = [];
+  const storeOpenEntries = [];
+  group.userData.circleLightboxEntries = circleLightboxEntries;
+  group.userData.storeOpenEntries = storeOpenEntries;
 
   group.userData.setBeardChenSanta = (isSanta) => {
     for (const m of beardChenRectMeshes) {
@@ -243,6 +248,12 @@ export function buildBooths(scene, materials) {
             beardChenLogoMeshes.push(...logoMs);
           }
         : null,
+      onCircleCaps: (caps, origMat) => {
+        if (caps.length > 0 && origMat) circleLightboxEntries.push({ bayIdx, caps, origMat });
+      },
+      onStoreOpenHooks: (entry) => {
+        storeOpenEntries.push({ bayIdx, ...entry });
+      },
     }, useP1);
     group.add(booth);
   }
@@ -296,6 +307,9 @@ export function buildBooths(scene, materials) {
         kanbanLogoMat: kioskCfg
           ? makeKanbanMat(kioskCfg.logo.u, kioskCfg.logo.v, kioskCfg.logo.w, kioskCfg.logo.h)
           : null,
+        onCircleCaps: (caps, origMat) => {
+          if (caps.length > 0 && origMat) circleLightboxEntries.push({ bayIdx: cfg.bayIdx, caps, origMat });
+        },
       })
     );
 
@@ -501,6 +515,7 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
 
   if (mats.kanbanLogoMat) {
     const capGeo = new THREE.CircleGeometry(0.255, 24);
+    const kCaps = [];
     for (const sSide of [-1, 1]) {
       const cap = new THREE.Mesh(capGeo, mats.kanbanLogoMat);
       cap.rotation.y = sSide > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -508,7 +523,9 @@ function createUnderStairKiosk(p0, p1, anchorT, stairDir, mats) {
       cap.castShadow = false;
       cap.receiveShadow = false;
       kGroup.add(cap);
+      kCaps.push(cap);
     }
+    mats.onCircleCaps?.(kCaps, mats.kanbanLogoMat);
   }
 
   return kGroup;
@@ -715,14 +732,42 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   menuBoard.rotation.x = 0.24;
   boothGroup.add(menuBoard);
 
+  let upperSignMesh = null;
   if (mats.kanbanUpperMat) {
-    const upperSign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.kanbanUpperMat);
-    upperSign.position.set(0, 0, 0.044);
-    upperSign.castShadow = false;
-    upperSign.receiveShadow = false;
-    menuBoard.add(upperSign);
-    shopRectMeshes.push(upperSign);
+    upperSignMesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.kanbanUpperMat);
+    upperSignMesh.position.set(0, 0, 0.044);
+    upperSignMesh.castShadow = false;
+    upperSignMesh.receiveShadow = false;
+    menuBoard.add(upperSignMesh);
+    shopRectMeshes.push(upperSignMesh);
   }
+
+  // Hidden dark-red interior + half-opened steel shutter for store_open_red anomaly (zero PointLights)
+  const redInnerWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(shopW, 1.78),
+    new THREE.MeshBasicMaterial({ color: 0x6b0f14 })
+  );
+  redInnerWall.position.set(shopCenterX, 1.85, -recessDepth + 0.14);
+  redInnerWall.castShadow = false;
+  redInnerWall.receiveShadow = false;
+  redInnerWall.visible = false;
+  boothGroup.add(redInnerWall);
+
+  const halfShutter = new THREE.Mesh(
+    new THREE.BoxGeometry(shopW, 0.92, 0.08),
+    mats.steelDoorMat
+  );
+  halfShutter.position.set(shopCenterX, 2.28, -0.35);
+  halfShutter.castShadow = false;
+  halfShutter.receiveShadow = false;
+  halfShutter.visible = false;
+  boothGroup.add(halfShutter);
+
+  mats.onStoreOpenHooks?.({
+    redInnerWall,
+    halfShutter,
+    upperMat: mats.kanbanUpperMat || null,
+  });
 
   // 5. Sloped dark charcoal awning (斜雨棚)
   const awning = new THREE.Mesh(
@@ -779,6 +824,7 @@ function createRecessedShopBooth(p0, p1, mats, useP1 = false) {
   if (mats.onBeardChenMeshes && shopRectMeshes.length > 0) {
     mats.onBeardChenMeshes(shopRectMeshes, logoCaps);
   }
+  mats.onCircleCaps?.(logoCaps, mats.kanbanLogoMat);
 
   return boothGroup;
 }
@@ -879,6 +925,35 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
   entGroup.userData.inningMarquee = {
     canvas: mqCanvas,
     tex: mqTex,
+  };
+
+  // Exterior LED Inning Marquee Board mounted right above the elevator outer lintel (facing -Z concourse)
+  const extMqFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.88, 0.36, 0.06),
+    darkMetalMat
+  );
+  extMqFrame.position.set(midX, 3.04, elevZ - 0.05);
+  extMqFrame.castShadow = false;
+  extMqFrame.receiveShadow = false;
+  entGroup.add(extMqFrame);
+
+  const extMqCanvas = document.createElement('canvas');
+  extMqCanvas.width = 512;
+  extMqCanvas.height = 96;
+  const extMqTex = new THREE.CanvasTexture(extMqCanvas);
+  extMqTex.colorSpace = THREE.SRGBColorSpace;
+  const extMqMat = new THREE.MeshBasicMaterial({ map: extMqTex, toneMapped: false });
+
+  const extMqScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.28), extMqMat);
+  extMqScreen.position.set(midX, 3.04, elevZ - 0.084);
+  extMqScreen.rotation.y = Math.PI;
+  extMqScreen.castShadow = false;
+  extMqScreen.receiveShadow = false;
+  entGroup.add(extMqScreen);
+
+  entGroup.userData.exteriorInningMarquee = {
+    canvas: extMqCanvas,
+    tex: extMqTex,
   };
 
   // Right of door on front concrete wall: stainless call button faceplate + dark-blue plaque

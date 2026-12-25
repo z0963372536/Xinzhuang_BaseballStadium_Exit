@@ -15,6 +15,9 @@ const ANOMALY_OPTIONS = [
   { id: 'burning_trash_can', label: '垃圾桶燒起來' },
   { id: 'outfield_sitting_person', label: '外野有人坐著看手機' },
   { id: 'sweeping_worker', label: '背對玩家的掃地人' },
+  { id: 'beard_chen_santa', label: '鬍鬚陳變聖誕老人' },
+  { id: 'sign_swap_circle', label: '小圓形燈箱錯置' },
+  { id: 'store_open_red', label: '閉場後偷開店／透出紅光' },
   { id: 'light_show_phase1', label: '燈光秀' },
 ];
 

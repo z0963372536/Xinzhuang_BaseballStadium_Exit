@@ -22,6 +22,9 @@ const ANOMALY_COMPENDIUM = [
   { id: 'burning_trash_can', name: '比博人傳還燃垃圾桶' },
   { id: 'outfield_sitting_person', name: '是誰還不回家?' },
   { id: 'sweeping_worker', name: '永不回頭的清潔員' },
+  { id: 'beard_chen_santa', name: '聖誕鬍鬚陳' },
+  { id: 'sign_swap_circle', name: '錯置的圓燈箱' },
+  { id: 'store_open_red', name: '深夜偷開的紅光店面' },
   { id: 'light_show_phase1', name: '護國神山燈光秀', secret: true },
 ];
 
@@ -172,11 +175,16 @@ export function createGameLoop({
   let elevatorDoors = null;
   let prevDoorWantOpen = null;
   let inningMarquee = null;
+  let exteriorInningMarquee = null;
+  let lastExtMqDraw = -1;
+  let lastExtMqInning = -1;
+  let extMarqueeScrollTime = 0;
   let randomizeCorridorLights = null;
   if (groups.booths) {
     groups.booths.traverse((obj) => {
       if (obj.userData?.elevatorDoors) elevatorDoors = obj.userData.elevatorDoors;
       if (obj.userData?.inningMarquee) inningMarquee = obj.userData.inningMarquee;
+      if (obj.userData?.exteriorInningMarquee) exteriorInningMarquee = obj.userData.exteriorInningMarquee;
     });
   }
   scene.traverse((obj) => {
@@ -657,6 +665,9 @@ export function createGameLoop({
       'burning_trash_can',
       'outfield_sitting_person',
       'sweeping_worker',
+      'beard_chen_santa',
+      'sign_swap_circle',
+      'store_open_red',
       ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
@@ -710,6 +721,12 @@ export function createGameLoop({
       extraAnomalies.activateOutfieldSittingPerson();
     } else if (pick === 'sweeping_worker') {
       extraAnomalies.activateSweepingWorker();
+    } else if (pick === 'beard_chen_santa') {
+      extraAnomalies.activateBeardChenSanta();
+    } else if (pick === 'sign_swap_circle') {
+      extraAnomalies.activateSignSwapCircle();
+    } else if (pick === 'store_open_red') {
+      extraAnomalies.activateStoreOpenRed();
     } else if (pick === 'light_show_phase1') {
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
@@ -1198,6 +1215,45 @@ export function createGameLoop({
         ctx.fillText(msg, startPadX - offset, baselineY);
         ctx.fillText(msg, startPadX + textW - offset, baselineY);
         inningMarquee.tex.needsUpdate = true;
+      }
+
+      // Throttled (~18 FPS) & distance-culled exterior elevator lintel LED marquee
+      if (exteriorInningMarquee) {
+        extMarqueeScrollTime += dt;
+        const distElev = Math.hypot(pos.x, pos.z - -7.4);
+        const inningKey = state.finished || state.inning > 9 ? 99 : state.inning;
+        if (
+          distElev < 28 &&
+          (lastExtMqDraw < 0 || inningKey !== lastExtMqInning || nowSec - lastExtMqDraw >= 0.055)
+        ) {
+          lastExtMqDraw = nowSec;
+          lastExtMqInning = inningKey;
+          const eCtx = exteriorInningMarquee.canvas.getContext('2d');
+          eCtx.fillStyle = '#060a12';
+          eCtx.fillRect(0, 0, 512, 96);
+          eCtx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+          eCtx.lineWidth = 1;
+          for (let gy = 6; gy < 96; gy += 6) {
+            eCtx.beginPath();
+            eCtx.moveTo(0, gy);
+            eCtx.lineTo(512, gy);
+            eCtx.stroke();
+          }
+          const ordMap = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH'];
+          const extMsg =
+            inningKey === 99
+              ? '   ●   GAME SET   |   比賽結束   ●   '
+              : `   ●   目前局數：第 ${state.inning} 局   |   ${ordMap[Math.max(0, Math.min(8, state.inning - 1))]} INNING   ●   `;
+          eCtx.font = 'bold 34px "Noto Sans TC", monospace';
+          eCtx.fillStyle = '#fb923c';
+          eCtx.textAlign = 'left';
+          eCtx.textBaseline = 'middle';
+          const tw = eCtx.measureText(extMsg).width;
+          const off = (extMarqueeScrollTime * 85) % tw;
+          eCtx.fillText(extMsg, 24 - off, 50);
+          eCtx.fillText(extMsg, 24 + tw - off, 50);
+          exteriorInningMarquee.tex.needsUpdate = true;
+        }
       }
 
       // Intro Phase 1 & 2: Walk from outfield end to home-plate shutters -> enter elevator
