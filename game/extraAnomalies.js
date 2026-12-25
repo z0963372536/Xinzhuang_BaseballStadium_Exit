@@ -237,7 +237,7 @@ export function createExtraAnomalies({
     });
   }
 
-  // 4. floor_pattern_blue: preserve tartan plaid, grout & green/dark tiles; replace only cream/white/yellow tiles with blue
+  // 4. floor_pattern_blue: turn all concourse floor tiles into cohesive gold (#D4AF37 ~ #F5C542) while preserving grout seams
   const origFloorMap = materials.floorMat.map;
   let blueFloorTex = null;
   function getBlueFloorTex() {
@@ -257,12 +257,17 @@ export function createExtraAnomalies({
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
-        // Match cream / off-white / light-yellow tiles while preserving grout (#6b675f), grey (#8d867d), and green (#62745e)
-        if (r > 180 && g > 170 && b > 140) {
+        // Keep grout lines (#6b675f) as dark warm-bronze seams so tile borders remain crisp
+        if (r < 120 && g < 115 && b < 110 && Math.abs(g - r) < 12) {
+          data[i] = 92;
+          data[i + 1] = 74;
+          data[i + 2] = 36;
+        } else {
           const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-          data[i] = Math.round(lum * 38);
-          data[i + 1] = Math.round(lum * 112);
-          data[i + 2] = Math.round(lum * 238);
+          const t = Math.min(1, Math.max(0, (lum - 0.35) / 0.55));
+          data[i] = Math.round(212 + t * 33);     // 212..245 (#D4..#F5)
+          data[i + 1] = Math.round(175 + t * 22); // 175..197 (#AF..#C5)
+          data[i + 2] = Math.round(55 + t * 11);  // 55..66   (#37..#42)
         }
       }
       bfCtx.putImageData(imgData, 0, 0);
