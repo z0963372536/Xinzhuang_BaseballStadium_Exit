@@ -801,6 +801,52 @@ export function createExtraAnomalies({
     }
   }
 
+  // 12. tv_static_alert: shared 256x128 static snow + alert text CanvasTexture for all booth & overhead TVs
+  const tvCanvas = document.createElement('canvas');
+  tvCanvas.width = 256;
+  tvCanvas.height = 128;
+  const tvCtx = tvCanvas.getContext('2d');
+  tvCtx.fillStyle = '#0b0e14';
+  tvCtx.fillRect(0, 0, 256, 128);
+  for (let y = 0; y < 128; y += 2) {
+    tvCtx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.22)';
+    tvCtx.fillRect(0, y, 256, 1);
+  }
+  for (let i = 0; i < 420; i++) {
+    const v = 90 + Math.floor(Math.random() * 140);
+    tvCtx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    tvCtx.fillRect(Math.random() * 256, Math.random() * 128, 3, 2);
+  }
+  tvCtx.fillStyle = '#dc2626';
+  tvCtx.fillRect(0, 34, 256, 22);
+  tvCtx.fillStyle = '#ffffff';
+  tvCtx.font = 'bold 14px "Noto Sans TC", monospace';
+  tvCtx.textAlign = 'center';
+  tvCtx.textBaseline = 'middle';
+  tvCtx.fillText('[緊急廣播] 請勿回頭', 128, 45);
+  tvCtx.font = 'bold 20px monospace';
+  tvCtx.fillStyle = '#e2e8f0';
+  tvCtx.fillText('NO SIGNAL', 128, 86);
+
+  const tvAlertTex = new THREE.CanvasTexture(tvCanvas);
+  tvAlertTex.colorSpace = THREE.SRGBColorSpace;
+  tvAlertTex.wrapS = THREE.RepeatWrapping;
+  tvAlertTex.wrapT = THREE.RepeatWrapping;
+
+  let tvStaticActive = false;
+  let lastTvTick = -1;
+  function activateTvStaticAlert() {
+    tvStaticActive = true;
+    lastTvTick = -1;
+    const mats = [groups.booths?.userData.boothTvScreenMat, groups.infield?.userData.overheadTvScreenMat];
+    for (const m of mats) {
+      if (!m) continue;
+      m.map = tvAlertTex;
+      m.color.setHex(0xffffff);
+      m.needsUpdate = true;
+    }
+  }
+
   function clear() {
     for (const m of extraTrashCanMeshes) m.visible = false;
     deskActive = false;
@@ -827,6 +873,18 @@ export function createExtraAnomalies({
       if (s.upperMat) s.upperMat.color.setHex(0xd8dee9);
     }
     activeStoreOpens = [];
+
+    if (tvStaticActive) {
+      tvStaticActive = false;
+      const mats = [groups.booths?.userData.boothTvScreenMat, groups.infield?.userData.overheadTvScreenMat];
+      for (const m of mats) {
+        if (!m) continue;
+        m.map = null;
+        m.color.setHex(0x0f172a);
+        m.needsUpdate = true;
+      }
+      tvAlertTex.offset.set(0, 0);
+    }
 
     for (const entry of activeTowerEntries) {
       entry.bulbs.material = entry.origMat;
@@ -870,7 +928,16 @@ export function createExtraAnomalies({
   }
 
   function update(dt, nowSec, playerPos) {
-    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound && activeStoreOpens.length === 0 && !sitActive) return;
+    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound && activeStoreOpens.length === 0 && !sitActive && !tvStaticActive) return;
+    if (tvStaticActive && (lastTvTick < 0 || nowSec - lastTvTick >= 0.08)) {
+      lastTvTick = nowSec;
+      tvAlertTex.offset.y = (Math.random() - 0.5) * 0.03;
+      const tint = Math.random() < 0.2 ? 0xcbd5e1 : 0xffffff;
+      const mats = [groups.booths?.userData.boothTvScreenMat, groups.infield?.userData.overheadTvScreenMat];
+      for (const m of mats) {
+        if (m) m.color.setHex(tint);
+      }
+    }
     if (activeStoreOpens.length > 0) {
       const flick = Math.sin(nowSec * 19.0) * Math.sin(nowSec * 7.3);
       const colHex = flick > 0.45 ? 0x6b2025 : 0xffb4b4;
@@ -1020,6 +1087,7 @@ export function createExtraAnomalies({
     activateBeardChenSanta,
     activateSignSwapCircle,
     activateStoreOpenRed,
+    activateTvStaticAlert,
     clear,
     update,
   };

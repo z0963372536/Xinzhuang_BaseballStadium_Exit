@@ -51,6 +51,7 @@ export function buildBooths(scene, materials) {
 
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.45, metalness: 0.4 });
   const tvScreenMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  group.userData.boothTvScreenMat = tvScreenMat;
 
   const signBlankMat = new THREE.MeshStandardMaterial({
     color: 0x22262e,
@@ -192,7 +193,7 @@ export function buildBooths(scene, materials) {
   );
 
   // 2. Information Desk (服務台) between 左2 and 左3 (bay 12, matching Photos ae83518a / b64e3081)
-  const infoDesk = createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials);
+  const infoDesk = createInfoDesk(PILLAR_PAIRS[12], PILLAR_PAIRS[13], counterTopMat, materials, tvFrameMat, tvScreenMat);
   group.add(infoDesk);
   group.userData.serviceDeskAnchor = infoDesk.userData.serviceDeskAnchor;
   group.userData.infoSignMats = infoDesk.userData.infoSignMats;
@@ -1252,7 +1253,7 @@ function createHomePlateEntrance(pL2, pL, pR, pR2, materials) {
   return entGroup;
 }
 
-function createInfoDesk(p0, p1, counterTopMat, materials) {
+function createInfoDesk(p0, p1, counterTopMat, materials, tvFrameMat, tvScreenMat) {
   const infoGroup = new THREE.Group();
   const dx = p1.outer.x - p0.outer.x;
   const dz = p1.outer.z - p0.outer.z;
@@ -1362,19 +1363,30 @@ function createInfoDesk(p0, p1, counterTopMat, materials) {
     extSide: -1,
   });
 
-  // 3 dark TV screens + round clock + fire hydrant box
-  const tvMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.3, metalness: 0.3 });
-  for (const tx of [-1.4, 0.0, 1.2]) {
-    const tv = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.06), tvMat);
-    tv.position.set(wallX + tx, 2.75, wallZ + 0.14);
-    infoGroup.add(tv);
+  // 2 symmetrical TV screens (left above 辦卡處, right above INFORMATION) + centered round clock + fire hydrant box
+  const tvOffset = counterW * 0.26;
+  const tvZ = wallZ + 0.155;
+  for (const tx of [cCenterX - tvOffset, cCenterX + tvOffset]) {
+    const tvBox = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.06), tvFrameMat);
+    tvBox.position.set(tx, 2.75, tvZ);
+    tvBox.castShadow = false;
+    tvBox.receiveShadow = false;
+    infoGroup.add(tvBox);
+
+    const tvScr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.52), tvScreenMat);
+    tvScr.position.set(tx, 2.75, tvZ + 0.033);
+    tvScr.castShadow = false;
+    tvScr.receiveShadow = false;
+    infoGroup.add(tvScr);
   }
   const clock = new THREE.Mesh(
     new THREE.CylinderGeometry(0.22, 0.22, 0.05, 20),
-    new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.3 })
+    new THREE.MeshBasicMaterial({ color: 0xe5e7eb })
   );
   clock.rotation.x = Math.PI / 2;
-  clock.position.set(wallX - 0.7, 2.75, wallZ + 0.14);
+  clock.position.set(cCenterX, 2.75, tvZ);
+  clock.castShadow = false;
+  clock.receiveShadow = false;
   infoGroup.add(clock);
 
   const hydrant = new THREE.Mesh(

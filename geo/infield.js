@@ -220,6 +220,7 @@ export function buildInfield(scene, materials) {
   const flangeMat = new THREE.MeshStandardMaterial({ color: 0xb6ae9c, roughness: 0.45, metalness: 0.48 });
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.4, metalness: 0.5 });
   const tvScreenMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  group.userData.overheadTvScreenMat = tvScreenMat;
 
   // 3F Ribbon LED Fascia (powered off for after-hours closed stadium)
   const ledRibbonMat = new THREE.MeshStandardMaterial({

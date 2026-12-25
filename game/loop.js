@@ -25,6 +25,7 @@ const ANOMALY_COMPENDIUM = [
   { id: 'beard_chen_santa', name: '聖誕鬍鬚陳' },
   { id: 'sign_swap_circle', name: '錯置的圓燈箱' },
   { id: 'store_open_red', name: '深夜偷開的紅光店面' },
+  { id: 'tv_static_alert', name: '無訊號的緊急廣播' },
   { id: 'light_show_phase1', name: '護國神山燈光秀', secret: true },
 ];
 
@@ -675,6 +676,7 @@ export function createGameLoop({
       'beard_chen_santa',
       'sign_swap_circle',
       'store_open_red',
+      'tv_static_alert',
       ...(state.inning === 9 ? ['light_show_phase1'] : []),
     ];
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
@@ -734,6 +736,8 @@ export function createGameLoop({
       extraAnomalies.activateSignSwapCircle();
     } else if (pick === 'store_open_red') {
       extraAnomalies.activateStoreOpenRed();
+    } else if (pick === 'tv_static_alert') {
+      extraAnomalies.activateTvStaticAlert();
     } else if (pick === 'light_show_phase1') {
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
@@ -1435,12 +1439,23 @@ export function createGameLoop({
         state.hasEnteredWing = true;
       }
 
-      // Forward exit trigger at EITHER outfield end (P29 on Right or P0 on Left) -> returns to elevator for next inning
-      for (const endIdx of [0, 29]) {
+      // Forward exit trigger pushed past P29/P0 to the end fence & gate frame
+      for (const [endIdx, prevIdx] of [
+        [0, 1],
+        [29, 28],
+      ]) {
         const pEnd = PILLAR_PAIRS[endIdx];
+        const pPrev = PILLAR_PAIRS[prevIdx];
         const endMidX = (pEnd.inner.x + pEnd.outer.x) * 0.5;
         const endMidZ = (pEnd.inner.z + pEnd.outer.z) * 0.5;
-        if (Math.hypot(pos.x - endMidX, pos.z - endMidZ) < 4.2) {
+        const prevMidX = (pPrev.inner.x + pPrev.outer.x) * 0.5;
+        const prevMidZ = (pPrev.inner.z + pPrev.outer.z) * 0.5;
+        const fdx = endMidX - prevMidX;
+        const fdz = endMidZ - prevMidZ;
+        const fLen = Math.hypot(fdx, fdz) || 1;
+        const trigX = endMidX + (fdx / fLen) * 2.8;
+        const trigZ = endMidZ + (fdz / fLen) * 2.8;
+        if (Math.hypot(pos.x - trigX, pos.z - trigZ) < 2.4) {
           triggerRoundResolution(true, endIdx === 0 ? 'left' : 'right');
           return;
         }

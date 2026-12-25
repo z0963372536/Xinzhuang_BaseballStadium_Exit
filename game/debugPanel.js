@@ -17,7 +17,8 @@ const ANOMALY_OPTIONS = [
   { id: 'sweeping_worker', label: '背對玩家的掃地人' },
   { id: 'beard_chen_santa', label: '鬍鬚陳變聖誕老人' },
   { id: 'sign_swap_circle', label: '小圓形燈箱錯置' },
-  { id: 'store_open_red', label: '閉場後偷開店／透出紅光' },
+  { id: 'store_open_red', label: '閉場後偷開的紅光店面' },
+  { id: 'tv_static_alert', label: '走廊電視緊急廣播雜訊' },
   { id: 'light_show_phase1', label: '燈光秀' },
 ];
 
