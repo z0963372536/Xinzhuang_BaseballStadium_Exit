@@ -853,8 +853,8 @@ export function createGameLoop({
       elevatorDoors.right.position.x = elevatorDoors.midX + 0.355;
     }
     if (!keepView) {
-      // Match post-mode-selection spawn inside the elevator cab looking up at the LED marquee
-      player.teleport(0.0, -6.05, 0.0, 0.74);
+      // Spawn inside the elevator cab with a natural level view facing the doors
+      player.teleport(0.0, -6.05, 0.0, 0.0);
     }
     updateHud();
   }
@@ -990,7 +990,7 @@ export function createGameLoop({
     state.startTime = performance.now();
     if (randomizeCorridorLights) randomizeCorridorLights();
     updateHud();
-    player.teleport(0.0, -6.05, 0.0, 0.74);
+    player.teleport(0.0, -6.05, 0.0, 0.0);
     resetMarqueeHold();
     playElevatorDing();
     nightAmbience.start();
