@@ -26,26 +26,39 @@ export function createExtraAnomalies({
   scene.add(rootGroup);
   const preloadPromises = [];
 
-  // 1. extra_trash_can: clone existing trashCanProto into an even-section pillar slot
-  let extraTrashCanMesh = null;
+  // 1. extra_trash_can: clone existing trashCanProto into BOTH Left & Right even-section pillar slots
+  const extraTrashCanMeshes = [];
   function activateExtraTrashCan() {
     const slots = groups.pillars?.userData.evenPillarSlots || [];
     const proto = groups.pillars?.userData.trashCanProto;
     if (!proto || slots.length === 0) return;
-    if (!extraTrashCanMesh) {
-      extraTrashCanMesh = proto.clone();
-      extraTrashCanMesh.traverse((o) => {
+    while (extraTrashCanMeshes.length < 2) {
+      const m = proto.clone();
+      m.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = false;
           o.receiveShadow = false;
         }
       });
-      rootGroup.add(extraTrashCanMesh);
+      rootGroup.add(m);
+      extraTrashCanMeshes.push(m);
     }
-    const slot = slots[Math.floor(Math.random() * slots.length)];
-    extraTrashCanMesh.position.set(slot.x, 0, slot.z);
-    extraTrashCanMesh.rotation.y = slot.rotY;
-    extraTrashCanMesh.visible = true;
+    const leftSlots = slots.filter((s) => s.x < 0);
+    const rightSlots = slots.filter((s) => s.x > 0);
+    const chosen = [
+      leftSlots.length ? leftSlots[Math.floor(Math.random() * leftSlots.length)] : null,
+      rightSlots.length ? rightSlots[Math.floor(Math.random() * rightSlots.length)] : null,
+    ].filter(Boolean);
+    extraTrashCanMeshes.forEach((m, idx) => {
+      const slot = chosen[idx];
+      if (slot) {
+        m.position.set(slot.x, 0, slot.z);
+        m.rotation.y = slot.rotY;
+        m.visible = true;
+      } else {
+        m.visible = false;
+      }
+    });
   }
 
   // 2. service_desk_figure: dapper_waiter_in_uniform_ccby_restore50 in Fubon navy (#1A3461) + white accents, vanishes on approach
@@ -204,10 +217,8 @@ export function createExtraAnomalies({
   function activateOutfieldTower() {
     const towers = groups.infield?.userData.outfieldLightTowers || [];
     if (towers.length === 0) return;
-    // On mobile, light BOTH towers immediately at round start; on desktop, pick 1
-    activeTowerEntries = isMobile
-      ? towers.slice(0, 2)
-      : [towers[Math.floor(Math.random() * towers.length)]];
+    // Light BOTH outfield towers simultaneously on both mobile & desktop
+    activeTowerEntries = towers.slice(0, 2);
     activeTowerEntries.forEach((entry, idx) => {
       entry.bulbs.material = litTowerMat;
       const targetX = entry.x < 0 ? -10 : 10;
@@ -550,50 +561,58 @@ export function createExtraAnomalies({
     const inNx = -(p0.outNormal.x + p1.outNormal.x) * 0.5;
     const inNz = -(p0.outNormal.z + p1.outNormal.z) * 0.5;
     const nLen = Math.hypot(inNx, inNz) || 1;
+    // Front-row seats closer to the field (tier 12, away from concourse walkway so it doesn't block 90° FOV)
+    const distFromInner = 0.65 + 12 * 0.56;
+    const seatY = -0.24 - 12 * 0.24 + 0.14;
     return {
-      x: midX + (inNx / nLen) * 0.72,
-      y: -0.1,
-      z: midZ + (inNz / nLen) * 0.72,
+      x: midX + (inNx / nLen) * distFromInner,
+      y: seatY,
+      z: midZ + (inNz / nLen) * distFromInner,
     };
   }
 
+  let sitActive = false;
+  let sitLeftSpot = { x: -24.5, y: -0.5, z: -158.0 };
+  let sitRightSpot = { x: 24.5, y: -0.5, z: -158.0 };
+
   function activateOutfieldSittingPerson() {
-    let best = null;
+    sitActive = true;
     if (isMobile) {
-      // Mobile: place in A11 (bay 0) or B11 (bay 28) front row so it's clearly visible from the concourse
-      const mobileChoices = [getFrontRowSeatForBay(0), getFrontRowSeatForBay(28)].filter(Boolean);
-      if (mobileChoices.length > 0) {
-        best = mobileChoices[Math.floor(Math.random() * mobileChoices.length)];
-      }
-    }
-    if (!best) {
+      sitLeftSpot = getFrontRowSeatForBay(0) || sitLeftSpot;   // A11 front row
+      sitRightSpot = getFrontRowSeatForBay(28) || sitRightSpot; // B11 front row
+    } else {
       const outAnchors = groups.infield?.userData.outfieldLightAnchors || [];
-      best = { x: -24.5, y: -0.5, z: -158.0 };
-      let bestDist = Infinity;
+      let bestL = { x: -24.5, y: -0.5, z: -158.0 };
+      let bestR = { x: 24.5, y: -0.5, z: -158.0 };
+      let bestDistL = Infinity;
+      let bestDistR = Infinity;
       for (const a of outAnchors) {
         if (a.x < -12 && a.x > -34 && a.y > -1.2 && a.y < 0.2) {
           const d = Math.hypot(a.x - -23, a.y - -0.5);
-          if (d < bestDist) {
-            bestDist = d;
-            best = a;
-          }
+          if (d < bestDistL) { bestDistL = d; bestL = a; }
+        } else if (a.x > 12 && a.x < 34 && a.y > -1.2 && a.y < 0.2) {
+          const d = Math.hypot(a.x - 23, a.y - -0.5);
+          if (d < bestDistR) { bestDistR = d; bestR = a; }
         }
       }
+      sitLeftSpot = bestL;
+      sitRightSpot = bestR;
     }
-    sitGroup.position.set(best.x, best.y - 0.16, best.z);
-    sitGroup.lookAt(0, best.y - 0.16, -62);
+    sitGroup.position.set(sitRightSpot.x, sitRightSpot.y - 0.16, sitRightSpot.z);
+    sitGroup.lookAt(0, sitRightSpot.y - 0.16, -62);
     sitGroup.visible = true;
     phoneLight.intensity = 3.2;
   }
 
-  // 8. sweeping_worker: city_services_worker_sweeping_ccby_restore50 tucked near side railing/pillars + fake contact shadow
-  const workerGroup = new THREE.Group();
-  workerGroup.visible = false;
-  rootGroup.add(workerGroup);
+  // 8. sweeping_worker: city_services_worker_sweeping_ccby_restore50 on BOTH sides (shared clone + single moved PointLight)
+  const workerGroups = [new THREE.Group(), new THREE.Group()];
+  for (const wg of workerGroups) {
+    wg.visible = false;
+    rootGroup.add(wg);
+  }
   const workerLight = new THREE.PointLight(0xdbeafe, 0, 10, 1.6);
   workerLight.castShadow = false;
-  workerGroup.add(workerLight);
-  workerLight.position.set(0, 2.8, 0);
+  rootGroup.add(workerLight);
 
   // Soft elliptical contact shadow on the floor (y + 0.02, castShadow = false)
   const wShadCanvas = document.createElement('canvas');
@@ -607,15 +626,16 @@ export function createExtraAnomalies({
   wsCtx.fillStyle = wsGrad;
   wsCtx.fillRect(0, 0, 64, 64);
   const wShadTex = new THREE.CanvasTexture(wShadCanvas);
-  const workerShadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.15, 1.05),
-    new THREE.MeshBasicMaterial({ map: wShadTex, transparent: true, depthWrite: false })
-  );
-  workerShadowMesh.rotation.x = -Math.PI / 2;
-  workerShadowMesh.position.y = 0.02;
-  workerShadowMesh.castShadow = false;
-  workerShadowMesh.receiveShadow = false;
-  workerGroup.add(workerShadowMesh);
+  const wShadMat = new THREE.MeshBasicMaterial({ map: wShadTex, transparent: true, depthWrite: false });
+  const wShadGeo = new THREE.PlaneGeometry(1.15, 1.05);
+  for (const wg of workerGroups) {
+    const sm = new THREE.Mesh(wShadGeo, wShadMat);
+    sm.rotation.x = -Math.PI / 2;
+    sm.position.y = 0.02;
+    sm.castShadow = false;
+    sm.receiveShadow = false;
+    wg.add(sm);
+  }
 
   preloadPromises.push(
     new Promise((resolve) => {
@@ -641,7 +661,8 @@ export function createExtraAnomalies({
           const scale = size.y > 0.001 ? 1.78 / size.y : 1;
           root.scale.multiplyScalar(scale);
           root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-          workerGroup.add(root);
+          workerGroups[0].add(root);
+          workerGroups[1].add(root.clone());
           console.info('[Preload] Loaded city_services_worker_sweeping_ccby_restore50.glb');
           resolve();
         },
@@ -655,7 +676,10 @@ export function createExtraAnomalies({
   );
 
   let workerActive = false;
-  let workerSpot = { x: 0, z: -50 };
+  let workerSpots = [
+    { x: 0, z: -50 },
+    { x: 0, z: -50 },
+  ];
   function getBaySideSpot(idxA, idxB) {
     const a = pillarPairs[idxA];
     const b = pillarPairs[idxB];
@@ -669,17 +693,16 @@ export function createExtraAnomalies({
   }
 
   function activateSweepingWorker() {
-    const candidates = [
-      getBaySideSpot(19, 20), // 右5 ~ 右6
-      getBaySideSpot(26, 27), // 右12 ~ 右13
-      getBaySideSpot(10, 9),  // 左5 ~ 左6
-      getBaySideSpot(3, 2),   // 左12 ~ 左13
-    ].filter(Boolean);
-    if (candidates.length === 0) return;
-    workerSpot = candidates[Math.floor(Math.random() * candidates.length)];
+    const useOuter = Math.random() < 0.5;
+    const leftSpot = useOuter ? getBaySideSpot(3, 2) : getBaySideSpot(10, 9);
+    const rightSpot = useOuter ? getBaySideSpot(26, 27) : getBaySideSpot(19, 20);
+    workerSpots = [leftSpot || { x: -30, z: -50 }, rightSpot || { x: 30, z: -50 }];
     workerActive = true;
-    workerGroup.position.set(workerSpot.x, 0, workerSpot.z);
-    workerGroup.visible = true;
+    workerGroups.forEach((wg, idx) => {
+      wg.position.set(workerSpots[idx].x, 0, workerSpots[idx].z);
+      wg.visible = true;
+    });
+    workerLight.position.set(workerSpots[1].x, 2.8, workerSpots[1].z);
     workerLight.intensity = 5.5;
   }
 
@@ -743,32 +766,43 @@ export function createExtraAnomalies({
     groups.booths?.userData.setBeardChenSanta?.(true);
   }
 
-  // 10. sign_swap_circle: swap one shop's circular lightbox texture with another shop's logo
+  // 10. sign_swap_circle: swap 1 circular lightbox on Left AND 1 on Right with another shop's logo
   function activateSignSwapCircle() {
     const entries = groups.booths?.userData.circleLightboxEntries || [];
     if (entries.length < 2) return;
-    const idxA = Math.floor(Math.random() * entries.length);
-    let idxB = Math.floor(Math.random() * (entries.length - 1));
-    if (idxB >= idxA) idxB += 1;
-    const target = entries[idxA];
-    const donor = entries[idxB];
-    for (const c of target.caps) {
-      c.material = donor.origMat;
+    const leftEntries = entries.filter((e) => e.bayIdx <= 14);
+    const rightEntries = entries.filter((e) => e.bayIdx >= 15);
+    for (const sideList of [leftEntries, rightEntries]) {
+      if (sideList.length === 0) continue;
+      const target = sideList[Math.floor(Math.random() * sideList.length)];
+      const donors = entries.filter((e) => e !== target);
+      if (donors.length === 0) continue;
+      const donor = donors[Math.floor(Math.random() * donors.length)];
+      for (const c of target.caps) {
+        c.material = donor.origMat;
+      }
     }
   }
 
-  // 11. store_open_red: pull up half-shutter on 1 recessed shop revealing crimson interior + subtle sign flicker
-  let activeStoreOpen = null;
+  // 11. store_open_red: pull up half-shutter on 1 Left & 1 Right recessed shop revealing crimson interior + flicker
+  let activeStoreOpens = [];
   function activateStoreOpenRed() {
     const entries = groups.booths?.userData.storeOpenEntries || [];
     if (entries.length === 0) return;
-    activeStoreOpen = entries[Math.floor(Math.random() * entries.length)];
-    activeStoreOpen.redInnerWall.visible = true;
-    activeStoreOpen.halfShutter.visible = true;
+    const leftShops = entries.filter((e) => e.bayIdx <= 14);
+    const rightShops = entries.filter((e) => e.bayIdx >= 15);
+    activeStoreOpens = [
+      leftShops.length ? leftShops[Math.floor(Math.random() * leftShops.length)] : null,
+      rightShops.length ? rightShops[Math.floor(Math.random() * rightShops.length)] : null,
+    ].filter(Boolean);
+    for (const s of activeStoreOpens) {
+      s.redInnerWall.visible = true;
+      s.halfShutter.visible = true;
+    }
   }
 
   function clear() {
-    if (extraTrashCanMesh) extraTrashCanMesh.visible = false;
+    for (const m of extraTrashCanMeshes) m.visible = false;
     deskActive = false;
     deskVanished = false;
     deskFrontLight.intensity = 0;
@@ -779,7 +813,7 @@ export function createExtraAnomalies({
     }
 
     workerActive = false;
-    workerGroup.visible = false;
+    for (const wg of workerGroups) wg.visible = false;
     workerLight.intensity = 0;
 
     groups.booths?.userData.setBeardChenSanta?.(false);
@@ -787,12 +821,12 @@ export function createExtraAnomalies({
     for (const e of circleEntries) {
       for (const c of e.caps) c.material = e.origMat;
     }
-    if (activeStoreOpen) {
-      activeStoreOpen.redInnerWall.visible = false;
-      activeStoreOpen.halfShutter.visible = false;
-      if (activeStoreOpen.upperMat) activeStoreOpen.upperMat.color.setHex(0xd8dee9);
-      activeStoreOpen = null;
+    for (const s of activeStoreOpens) {
+      s.redInnerWall.visible = false;
+      s.halfShutter.visible = false;
+      if (s.upperMat) s.upperMat.color.setHex(0xd8dee9);
     }
+    activeStoreOpens = [];
 
     for (const entry of activeTowerEntries) {
       entry.bulbs.material = entry.origMat;
@@ -821,6 +855,7 @@ export function createExtraAnomalies({
       thunderAudio.currentTime = 0;
     }
 
+    sitActive = false;
     sitGroup.visible = false;
     phoneLight.intensity = 0;
 
@@ -835,10 +870,18 @@ export function createExtraAnomalies({
   }
 
   function update(dt, nowSec, playerPos) {
-    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound && !activeStoreOpen) return;
-    if (activeStoreOpen && activeStoreOpen.upperMat) {
+    if (!deskActive && !workerActive && !thunderPending && !thunderActive && !burnActiveRound && activeStoreOpens.length === 0 && !sitActive) return;
+    if (activeStoreOpens.length > 0) {
       const flick = Math.sin(nowSec * 19.0) * Math.sin(nowSec * 7.3);
-      activeStoreOpen.upperMat.color.setHex(flick > 0.45 ? 0x6b2025 : 0xffb4b4);
+      const colHex = flick > 0.45 ? 0x6b2025 : 0xffb4b4;
+      for (const s of activeStoreOpens) {
+        if (s.upperMat) s.upperMat.color.setHex(colHex);
+      }
+    }
+    if (sitActive) {
+      const spot = playerPos.x < 0 ? sitLeftSpot : sitRightSpot;
+      sitGroup.position.set(spot.x, spot.y - 0.16, spot.z);
+      sitGroup.lookAt(0, spot.y - 0.16, -62);
     }
     if (deskActive && !deskVanished && serviceDeskFigure && deskAnchor) {
       const dx = deskAnchor.x - playerPos.x;
@@ -853,15 +896,18 @@ export function createExtraAnomalies({
     }
 
     if (workerActive) {
-      const dx = workerSpot.x - playerPos.x;
-      const dz = workerSpot.z - playerPos.z;
-      const dist = Math.hypot(dx, dz);
-      // Always face directly AWAY from player
-      workerGroup.lookAt(workerSpot.x + dx, 0, workerSpot.z + dz);
-      // Invisible air-wall preventing player from approaching closer than 4.5 units
-      if (dist < 4.5 && dist > 0.001) {
-        playerPos.x = workerSpot.x - (dx / dist) * 4.5;
-        playerPos.z = workerSpot.z - (dz / dist) * 4.5;
+      const sideIdx = playerPos.x < 0 ? 0 : 1;
+      workerLight.position.set(workerSpots[sideIdx].x, 2.8, workerSpots[sideIdx].z);
+      for (let i = 0; i < 2; i++) {
+        const sp = workerSpots[i];
+        const dx = sp.x - playerPos.x;
+        const dz = sp.z - playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        workerGroups[i].lookAt(sp.x + dx, 0, sp.z + dz);
+        if (dist < 4.5 && dist > 0.001) {
+          playerPos.x = sp.x - (dx / dist) * 4.5;
+          playerPos.z = sp.z - (dz / dist) * 4.5;
+        }
       }
     }
 

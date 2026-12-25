@@ -303,6 +303,7 @@ export function createGameLoop({
 
   // Preload CC-BY pitcher model (CHRIST-STUDY) shaded as a mysterious dark shadow figure in the coach's box
   let coachDancerGroup = null;
+  let coachDancerGroupRight = null;
   let coachDancerPending = false;
   let coachTargetX = 31.17;
   let coachSpotMesh = null;
@@ -364,6 +365,11 @@ export function createGameLoop({
       wrapper.visible = false;
       scene.add(wrapper);
       coachDancerGroup = wrapper;
+
+      const rightClone = wrapper.clone();
+      rightClone.visible = false;
+      scene.add(rightClone);
+      coachDancerGroupRight = rightClone;
     },
     undefined,
     () => {}
@@ -601,6 +607,7 @@ export function createGameLoop({
       setTrashCanColliders(innerColliders);
     }
     if (coachDancerGroup) coachDancerGroup.visible = false;
+    if (coachDancerGroupRight) coachDancerGroupRight.visible = false;
     if (coachSpotMesh) coachSpotMesh.visible = false;
     missedHintPlayedThisRound = false;
     elevBeacon.intensity = 0;
@@ -673,7 +680,7 @@ export function createGameLoop({
     const pick = forcedPick || anomalyPool[Math.floor(Math.random() * anomalyPool.length)];
     state.anomalyId = pick;
 
-    state.anomalyScope = pick === 'dancing_coach' ? wing : 'center';
+    state.anomalyScope = 'center';
 
     if (pick === 'red_lights') {
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
@@ -1329,25 +1336,37 @@ export function createGameLoop({
         elevBeacon.intensity = 9;
       }
 
-      // Reveal the dark shadow pitcher standing in the 1B/3B coach's box, pointing/facing toward the player
+      // Reveal dark shadow pitchers in BOTH 1B (+31.17) and 3B (-31.17) coach's boxes
       if (coachDancerPending && Math.hypot(pos.x, pos.z - -12.0) > 18) {
         coachDancerPending = false;
+        const activeSideX = pos.x < 0 ? -31.17 : 31.17;
         if (coachDancerGroup) {
-          coachDancerGroup.position.set(coachTargetX, -6.4, -84.97);
+          coachDancerGroup.position.set(-31.17, -6.4, -84.97);
           coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
           coachDancerGroup.visible = true;
-          anomalyPointLight.color.setHex(0xdbeafe);
-          anomalyPointLight.intensity = isMobile ? 42 : 26;
-          anomalyPointLight.distance = isMobile ? 28 : 22;
-          anomalyPointLight.position.set(coachTargetX, -2.5, -84.97);
-          if (coachSpotMesh) {
-            coachSpotMesh.position.set(coachTargetX, -6.34, -84.97);
-            coachSpotMesh.visible = true;
-          }
+        }
+        if (coachDancerGroupRight) {
+          coachDancerGroupRight.position.set(31.17, -6.4, -84.97);
+          coachDancerGroupRight.lookAt(pos.x, -6.4, pos.z);
+          coachDancerGroupRight.visible = true;
+        }
+        anomalyPointLight.color.setHex(0xdbeafe);
+        anomalyPointLight.intensity = isMobile ? 42 : 26;
+        anomalyPointLight.distance = isMobile ? 28 : 22;
+        anomalyPointLight.position.set(activeSideX, -2.5, -84.97);
+        if (coachSpotMesh) {
+          coachSpotMesh.position.set(activeSideX, -6.34, -84.97);
+          coachSpotMesh.visible = true;
         }
       }
       if (coachDancerGroup && coachDancerGroup.visible) {
         coachDancerGroup.lookAt(pos.x, -6.4, pos.z);
+        if (coachDancerGroupRight && coachDancerGroupRight.visible) {
+          coachDancerGroupRight.lookAt(pos.x, -6.4, pos.z);
+        }
+        const activeSideX = pos.x < 0 ? -31.17 : 31.17;
+        anomalyPointLight.position.set(activeSideX, -2.5, -84.97);
+        if (coachSpotMesh) coachSpotMesh.position.set(activeSideX, -6.34, -84.97);
       }
 
       // Mobile-only: after missing the same anomaly 3 times in a row, play hint voice near outfield
