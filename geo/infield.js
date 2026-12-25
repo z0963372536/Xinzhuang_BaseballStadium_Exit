@@ -435,29 +435,29 @@ export function buildInfield(scene, materials) {
         group.add(purlin);
       }
 
-      // Paired left/right hanging broadcast TV monitors facing INTO the concourse (-nx, -nz)
-      if (i % 2 === 0) {
-        const tvDist = 2.0;
-        const tvT = (frontDist - tvDist) / (frontDist - backDist);
-        const tvY = frontY + tvT * (backY - frontY) - 0.45;
-        for (const sideFrac of [-0.28, 0.28]) {
-          const tx = midX + nx * tvDist + (ex / len) * (len * sideFrac);
-          const tz = midZ + nz * tvDist + (ez / len) * (len * sideFrac);
-          const tvGroup = new THREE.Group();
-          tvGroup.position.set(tx, tvY, tz);
-          tvGroup.lookAt(tx - nx * 4, tvY - 0.8, tz - nz * 4);
+      // Hanging broadcast TV monitors facing INTO the concourse (-nx, -nz)
+      // Even bays keep paired left/right TVs; odd bays without TVs get 1 centered TV at the same height
+      const tvDist = 2.0;
+      const tvT = (frontDist - tvDist) / (frontDist - backDist);
+      const tvY = frontY + tvT * (backY - frontY) - 0.45;
+      const sideFracs = i % 2 === 0 ? [-0.28, 0.28] : [0];
+      for (const sideFrac of sideFracs) {
+        const tx = midX + nx * tvDist + (ex / len) * (len * sideFrac);
+        const tz = midZ + nz * tvDist + (ez / len) * (len * sideFrac);
+        const tvGroup = new THREE.Group();
+        tvGroup.position.set(tx, tvY, tz);
+        tvGroup.lookAt(tx - nx * 4, tvY - 0.8, tz - nz * 4);
 
-          const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.08), tvFrameMat);
-          tvBody.castShadow = false;
-          tvBody.receiveShadow = false;
-          tvGroup.add(tvBody);
-          const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), tvScreenMat);
-          tvScreen.position.z = 0.045;
-          tvScreen.castShadow = false;
-          tvScreen.receiveShadow = false;
-          tvGroup.add(tvScreen);
-          group.add(tvGroup);
-        }
+        const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.56, 0.08), tvFrameMat);
+        tvBody.castShadow = false;
+        tvBody.receiveShadow = false;
+        tvGroup.add(tvBody);
+        const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.48), tvScreenMat);
+        tvScreen.position.z = 0.045;
+        tvScreen.castShadow = false;
+        tvScreen.receiveShadow = false;
+        tvGroup.add(tvScreen);
+        group.add(tvGroup);
       }
 
       // 3F Upper molded seats lifted cleanly above the sloped deck
