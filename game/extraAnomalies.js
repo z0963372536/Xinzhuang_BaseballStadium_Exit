@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /**
  * Manages the additional mobile-friendly anomalies:
@@ -62,11 +63,13 @@ export function createExtraAnomalies({
   }
 
   // 2. service_desk_figure: dapper_waiter_in_uniform_ccby_restore50 in Fubon navy (#1A3461) + white accents, vanishes on approach
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   let serviceDeskFigure = null;
   preloadPromises.push(
     new Promise((resolve) => {
-      new GLTFLoader().load(
-        './assets/dapper_waiter_in_uniform_ccby_restore50.glb',
+      gltfLoader.load(
+        `${import.meta.env.BASE_URL}assets/models/dapper_waiter_in_uniform_ccby_restore50.glb`,
         (gltf) => {
           const root = gltf.scene;
           root.updateMatrixWorld(true);
@@ -522,8 +525,8 @@ export function createExtraAnomalies({
 
   preloadPromises.push(
     new Promise((resolve) => {
-      new GLTFLoader().load(
-        './assets/baseball_sit_ccby_SlimWolf6270.glb',
+      gltfLoader.load(
+        `${import.meta.env.BASE_URL}assets/models/baseball_sit_ccby_SlimWolf6270.glb`,
         (gltf) => {
           const root = gltf.scene;
           root.updateMatrixWorld(true);
@@ -644,8 +647,8 @@ export function createExtraAnomalies({
 
   preloadPromises.push(
     new Promise((resolve) => {
-      new GLTFLoader().load(
-        './assets/city_services_worker_sweeping_ccby_restore50.glb',
+      gltfLoader.load(
+        `${import.meta.env.BASE_URL}assets/models/city_services_worker_sweeping_ccby_restore50.glb`,
         (gltf) => {
           const root = gltf.scene;
           root.updateMatrixWorld(true);

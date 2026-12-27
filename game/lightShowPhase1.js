@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /**
  * Phase 1 + Phase 2 Light Show:
@@ -893,8 +894,10 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
   moundGroup.add(moundPitcherPivot);
   let moundPitcherInner = null;
 
-  new GLTFLoader().load(
-    `${import.meta.env.BASE_URL}assets/baseball_man_ccby_3DKK.glb`,
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  gltfLoader.load(
+    `${import.meta.env.BASE_URL}assets/models/baseball_man_ccby_3DKK.glb`,
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);

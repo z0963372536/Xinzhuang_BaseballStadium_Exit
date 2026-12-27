@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PILLAR_PAIRS } from './layout.js';
 
 /**
@@ -120,6 +121,7 @@ export function buildSurroundings(scene) {
 
   // Load real CC-BY .glb tree models (broadleaf, weeping willow by lake, palm trees by Sports Center)
   const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   const normalizeModelToHeight = (root, targetHeight) => {
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
@@ -151,7 +153,7 @@ export function buildSurroundings(scene) {
 
   // 3a. Broadleaf trees (Sereib) around park & lake
   gltfLoader.load(
-    './assets/' + encodeURIComponent('broadleaf tree_ccby_Sereib.glb'),
+    `${import.meta.env.BASE_URL}assets/models/` + encodeURIComponent('broadleaf tree_ccby_Sereib.glb'),
     (gltf) => {
       const proto = normalizeModelToHeight(gltf.scene, 6.8);
       placeholderGroup.visible = false;
@@ -177,7 +179,7 @@ export function buildSurroundings(scene) {
     [138, -74, 1.0],
   ];
   gltfLoader.load(
-    './assets/weeping_willow_ccby_Pasha.glb',
+    `${import.meta.env.BASE_URL}assets/models/weeping_willow_ccby_Pasha.glb`,
     (gltf) => {
       const proto = normalizeModelToHeight(gltf.scene, 6.4);
       willowCoords.forEach(([wx, wz, sc], idx) => {
@@ -208,7 +210,7 @@ export function buildSurroundings(scene) {
     [-74, -174, 1.0],
   ];
   gltfLoader.load(
-    './assets/plant_series__palm_tree_ccby_UPWARD.glb',
+    `${import.meta.env.BASE_URL}assets/models/plant_series__palm_tree_ccby_UPWARD.glb`,
     (gltf) => {
       const proto = normalizeModelToHeight(gltf.scene, 9.2);
       palmCoords.forEach(([px, pz, sc], idx) => {

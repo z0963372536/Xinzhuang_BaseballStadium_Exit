@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PILLAR_PAIRS, setTrashCanColliders } from '../geo/layout.js';
 import { createNightAmbience } from './nightAudio.js';
 import { createLightShowFans } from './lightShowPhase1.js';
@@ -339,8 +340,10 @@ export function createGameLoop({
     roughness: 0.92,
     metalness: 0.05,
   });
-  new GLTFLoader().load(
-    './assets/pitcher_baseball_ccby_CHRIST-STUDY.glb',
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  gltfLoader.load(
+    `${import.meta.env.BASE_URL}assets/models/pitcher_baseball_ccby_CHRIST-STUDY.glb`,
     (gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
@@ -425,8 +428,8 @@ export function createGameLoop({
   }
 
   const baseballPreloadPromise = new Promise((resolve) => {
-    new GLTFLoader().load(
-      `${import.meta.env.BASE_URL}assets/baseball_ccby_hammaadakhtar.glb`,
+    gltfLoader.load(
+      `${import.meta.env.BASE_URL}assets/models/baseball_ccby_hammaadakhtar.glb`,
       (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);

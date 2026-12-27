@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PILLAR_PAIRS, STADIUM_LAYOUT } from './layout.js';
 import { createOverheadSignTexture } from '../posters.js';
 
@@ -251,8 +252,10 @@ export function buildStairs(scene, materials) {
 
   // Load CC-BY fire extinguisher model (azzajess) and place at restroom wall pairs
   if (extPlacements.length > 0) {
-    new GLTFLoader().load(
-      './assets/fire_extinguisher_ccby_azzajess.glb',
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    gltfLoader.load(
+      `${import.meta.env.BASE_URL}assets/models/fire_extinguisher_ccby_azzajess.glb`,
       (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);

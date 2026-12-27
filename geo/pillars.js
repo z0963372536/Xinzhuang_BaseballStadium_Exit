@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PILLAR_PAIRS, STADIUM_LAYOUT, setTrashCanColliders } from './layout.js';
 import { createSectionSignTexture } from '../posters.js';
 
@@ -109,8 +110,10 @@ export function buildPillars(scene, materials) {
   group.userData.trashCanEntries = trashCanEntries;
   if (trashCanPlacements.length > 0) {
     setTrashCanColliders(trashCanPlacements);
-    new GLTFLoader().load(
-      './assets/trash_can-ccby_YuryMisiyuk.glb',
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    gltfLoader.load(
+      `${import.meta.env.BASE_URL}assets/models/trash_can-ccby_YuryMisiyuk.glb`,
       (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);
