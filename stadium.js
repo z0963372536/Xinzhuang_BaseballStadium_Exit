@@ -45,7 +45,43 @@ async function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isMobile ? 0.86 : 0.58;
+  const baseExposure = isMobile ? 0.86 : 0.58;
+  const BRIGHTNESS_STORAGE_KEY = 'game_brightness_mode';
+  const BRIGHTNESS_MODES = [
+    { id: 'normal', label: '亮度：正常', mult: 1.0 },
+    { id: 'bright', label: '亮度：明亮', mult: 1.3 },
+    { id: 'dark', label: '亮度：灰暗', mult: 0.75 },
+  ];
+  let brightnessIdx = 0;
+  try {
+    const savedMode = localStorage.getItem(BRIGHTNESS_STORAGE_KEY);
+    const foundIdx = BRIGHTNESS_MODES.findIndex((m) => m.id === savedMode);
+    if (foundIdx >= 0) brightnessIdx = foundIdx;
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  const brightnessBtn = document.getElementById('brightnessBtn');
+  const applyBrightnessMode = () => {
+    const mode = BRIGHTNESS_MODES[brightnessIdx];
+    renderer.toneMappingExposure = baseExposure * mode.mult;
+    if (brightnessBtn) brightnessBtn.textContent = mode.label;
+  };
+  applyBrightnessMode();
+  if (brightnessBtn) {
+    const stopTouch = (e) => e.stopPropagation();
+    brightnessBtn.addEventListener('pointerdown', stopTouch);
+    brightnessBtn.addEventListener('touchstart', stopTouch, { passive: true });
+    brightnessBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      brightnessIdx = (brightnessIdx + 1) % BRIGHTNESS_MODES.length;
+      applyBrightnessMode();
+      try {
+        localStorage.setItem(BRIGHTNESS_STORAGE_KEY, BRIGHTNESS_MODES[brightnessIdx].id);
+      } catch {
+        // Ignore storage access errors
+      }
+    });
+  }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
