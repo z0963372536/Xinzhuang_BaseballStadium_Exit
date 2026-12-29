@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   createFloorTileTextures,
   createBorderTileTextures,
@@ -8,7 +9,6 @@ import {
   createConcreteTexture,
   createTactileTexture,
 } from './art/textures.js';
-import { createProceduralProbe } from './art/probe.js';
 import { buildConcourse } from './geo/concourse.js';
 import { buildPillars } from './geo/pillars.js';
 import { buildStairs } from './geo/stairs.js';
@@ -44,8 +44,9 @@ async function init() {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const baseExposure = isMobile ? 0.86 : 0.58;
+  const baseExposure = isMobile ? 1.02 : 0.95;
   const BRIGHTNESS_STORAGE_KEY = 'game_brightness_mode';
   const BRIGHTNESS_MODES = [
     { id: 'normal', label: '亮度：正常', mult: 1.0 },
@@ -91,8 +92,8 @@ async function init() {
   };
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x020308); // Deep new-moon night sky
-  scene.fog = new THREE.FogExp2(0x020308, 0.0085);
+  scene.background = new THREE.Color(0x040710); // Deep midnight horizon matching starry sky
+  scene.fog = new THREE.FogExp2(0x040710, 0.0072);
 
   // Tile the moonless starry sky onto a large sky dome with RepeatWrapping (no mirror symmetry)
   // and 3x2 tiling (120 deg per tile > camera FOV) so stars stay crisp without visible repetition
@@ -117,9 +118,12 @@ async function init() {
     scene.userData.skyDome = skyDome;
   });
 
-  // Environment reflection probe (kept low so unlit corridor stretches stay genuinely dark)
-  scene.environment = createProceduralProbe(renderer);
-  scene.environmentIntensity = 0.25;
+  // Environment IBL reflection via RoomEnvironment + PMREMGenerator (zero external HDRI)
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = roomEnvTex;
+  scene.environmentIntensity = 0.20;
+  pmremGenerator.dispose();
 
   const camera = new THREE.PerspectiveCamera(
     68,
@@ -200,13 +204,32 @@ async function init() {
   whitePaintTex.colorSpace = THREE.SRGBColorSpace;
   whitePaintTex.repeat.set(1, 2);
 
+  // Lightweight shared micro-grain roughness map (128x128) to break up flat PBR surfaces
+  const microCanvas = document.createElement('canvas');
+  microCanvas.width = 128;
+  microCanvas.height = 128;
+  const microCtx = microCanvas.getContext('2d');
+  const microImg = microCtx.createImageData(128, 128);
+  for (let i = 0; i < microImg.data.length; i += 4) {
+    const v = 185 + Math.floor(Math.random() * 55);
+    microImg.data[i] = v;
+    microImg.data[i + 1] = v;
+    microImg.data[i + 2] = v;
+    microImg.data[i + 3] = 255;
+  }
+  microCtx.putImageData(microImg, 0, 0);
+  const microRoughnessTex = new THREE.CanvasTexture(microCanvas);
+  microRoughnessTex.wrapS = THREE.RepeatWrapping;
+  microRoughnessTex.wrapT = THREE.RepeatWrapping;
+  microRoughnessTex.repeat.set(4, 4);
+
   const materials = {
     floorMat: new THREE.MeshStandardMaterial({
       map: floorTex.map,
       roughnessMap: floorTex.roughnessMap,
-      roughness: 0.72,
+      roughness: 0.68,
       metalness: 0.08,
-      envMapIntensity: 0.6,
+      envMapIntensity: 0.78,
     }),
     darkStripMat: new THREE.MeshStandardMaterial({
       map: darkStripTex.map,
@@ -238,13 +261,16 @@ async function init() {
     }),
     concreteMat: new THREE.MeshStandardMaterial({
       map: concreteTex,
+      roughnessMap: microRoughnessTex,
       roughness: 0.88,
+      envMapIntensity: 0.35,
     }),
     pillarPaintMat: new THREE.MeshStandardMaterial({
       map: whitePaintTex,
+      roughnessMap: microRoughnessTex,
       roughness: 0.38,
       metalness: 0.04,
-      envMapIntensity: 0.42,
+      envMapIntensity: 0.55,
     }),
     ceilingPaintTex,
     ceilingPaintMat: new THREE.MeshStandardMaterial({
@@ -264,22 +290,31 @@ async function init() {
     }),
     steelMat: new THREE.MeshStandardMaterial({
       color: 0x7b838e,
-      roughness: 0.42,
-      metalness: 0.65,
+      roughnessMap: microRoughnessTex,
+      roughness: 0.36,
+      metalness: 0.78,
+      envMapIntensity: 1.1,
     }),
     greenRailMat: new THREE.MeshStandardMaterial({
       color: 0x1c6b47,
-      roughness: 0.48,
-      metalness: 0.25,
+      roughnessMap: microRoughnessTex,
+      roughness: 0.44,
+      metalness: 0.32,
+      envMapIntensity: 0.85,
     }),
     guardiansBlueMat: new THREE.MeshStandardMaterial({
       color: 0x153063,
-      roughness: 0.55,
+      roughnessMap: microRoughnessTex,
+      roughness: 0.52,
+      metalness: 0.14,
+      envMapIntensity: 0.7,
     }),
     barrierMat: new THREE.MeshStandardMaterial({
       color: 0x1e242e,
-      roughness: 0.45,
-      metalness: 0.35,
+      roughnessMap: microRoughnessTex,
+      roughness: 0.40,
+      metalness: 0.45,
+      envMapIntensity: 0.85,
     }),
     lightStripMat: new THREE.MeshBasicMaterial({
       color: 0xf8fbff,
