@@ -46,7 +46,7 @@ async function init() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const baseExposure = isMobile ? 0.82 : 0.75;
+  const baseExposure = isMobile ? 0.92 : 0.88;
   const BRIGHTNESS_STORAGE_KEY = 'game_brightness_mode';
   const BRIGHTNESS_MODES = [
     { id: 'normal', label: '亮度：正常', mult: 1.0 },
@@ -92,8 +92,8 @@ async function init() {
   };
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x040710); // Deep midnight horizon matching starry sky
-  scene.fog = new THREE.FogExp2(0x040710, 0.0072);
+  scene.background = new THREE.Color(0x05070c); // Deep night blue-black horizon
+  scene.fog = new THREE.FogExp2(0x05070c, 0.0115);
 
   // Tile the moonless starry sky onto a large sky dome with RepeatWrapping (no mirror symmetry)
   // and 3x2 tiling (120 deg per tile > camera FOV) so stars stay crisp without visible repetition
@@ -122,7 +122,7 @@ async function init() {
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = roomEnvTex;
-  scene.environmentIntensity = 0.15;
+  scene.environmentIntensity = 0.06;
   pmremGenerator.dispose();
 
   const camera = new THREE.PerspectiveCamera(
@@ -150,10 +150,10 @@ async function init() {
   updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.32 : 0.09);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.22 : 0.06);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0x384b6b, isMobile ? 0.22 : 0.12);
+  const sunLight = new THREE.DirectionalLight(0x384b6b, isMobile ? 0.16 : 0.09);
   sunLight.position.set(28, 45, -35);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(isMobile ? 512 : 2048, isMobile ? 512 : 2048);
