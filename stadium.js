@@ -46,7 +46,7 @@ async function init() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const baseExposure = isMobile ? 1.02 : 0.95;
+  const baseExposure = isMobile ? 0.82 : 0.75;
   const BRIGHTNESS_STORAGE_KEY = 'game_brightness_mode';
   const BRIGHTNESS_MODES = [
     { id: 'normal', label: '亮度：正常', mult: 1.0 },
@@ -122,7 +122,7 @@ async function init() {
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = roomEnvTex;
-  scene.environmentIntensity = 0.20;
+  scene.environmentIntensity = 0.15;
   pmremGenerator.dispose();
 
   const camera = new THREE.PerspectiveCamera(
@@ -229,7 +229,7 @@ async function init() {
       roughnessMap: floorTex.roughnessMap,
       roughness: 0.68,
       metalness: 0.08,
-      envMapIntensity: 0.78,
+      envMapIntensity: 0.38,
     }),
     darkStripMat: new THREE.MeshStandardMaterial({
       map: darkStripTex.map,
@@ -263,14 +263,14 @@ async function init() {
       map: concreteTex,
       roughnessMap: microRoughnessTex,
       roughness: 0.88,
-      envMapIntensity: 0.35,
+      envMapIntensity: 0.18,
     }),
     pillarPaintMat: new THREE.MeshStandardMaterial({
       map: whitePaintTex,
       roughnessMap: microRoughnessTex,
       roughness: 0.38,
       metalness: 0.04,
-      envMapIntensity: 0.55,
+      envMapIntensity: 0.22,
     }),
     ceilingPaintTex,
     ceilingPaintMat: new THREE.MeshStandardMaterial({
@@ -293,28 +293,28 @@ async function init() {
       roughnessMap: microRoughnessTex,
       roughness: 0.36,
       metalness: 0.78,
-      envMapIntensity: 1.1,
+      envMapIntensity: 0.65,
     }),
     greenRailMat: new THREE.MeshStandardMaterial({
       color: 0x1c6b47,
       roughnessMap: microRoughnessTex,
       roughness: 0.44,
       metalness: 0.32,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.45,
     }),
     guardiansBlueMat: new THREE.MeshStandardMaterial({
       color: 0x153063,
       roughnessMap: microRoughnessTex,
       roughness: 0.52,
       metalness: 0.14,
-      envMapIntensity: 0.7,
+      envMapIntensity: 0.30,
     }),
     barrierMat: new THREE.MeshStandardMaterial({
       color: 0x1e242e,
       roughnessMap: microRoughnessTex,
       roughness: 0.40,
       metalness: 0.45,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.45,
     }),
     lightStripMat: new THREE.MeshBasicMaterial({
       color: 0xf8fbff,
