@@ -92,8 +92,8 @@ async function init() {
   };
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05070c); // Deep night blue-black horizon
-  scene.fog = new THREE.FogExp2(0x05070c, 0.0115);
+  scene.background = new THREE.Color(0x020306); // Near-black night sky horizon
+  scene.fog = new THREE.FogExp2(0x020306, 0.0115);
 
   // Tile the moonless starry sky onto a large sky dome with RepeatWrapping (no mirror symmetry)
   // and 3x2 tiling (120 deg per tile > camera FOV) so stars stay crisp without visible repetition
@@ -122,7 +122,7 @@ async function init() {
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = roomEnvTex;
-  scene.environmentIntensity = 0.06;
+  scene.environmentIntensity = 0.09;
   pmremGenerator.dispose();
 
   const camera = new THREE.PerspectiveCamera(
