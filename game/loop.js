@@ -64,6 +64,7 @@ export function createGameLoop({
   ui,
   isMobile = false,
   fieldLights = null,
+  requestShadowUpdate = null,
   setLightShowFov = null,
 }) {
   const nightAmbience = createNightAmbience();
@@ -177,6 +178,8 @@ export function createGameLoop({
   let elevatorDoors = null;
   let prevDoorWantOpen = null;
   let inningMarquee = null;
+  let lastInningMqDraw = -1;
+  let lastInningMqKey = '';
   let exteriorInningMarquee = null;
   let lastExtMqDraw = -1;
   let lastExtMqInning = -1;
@@ -223,6 +226,7 @@ export function createGameLoop({
   function resetMarqueeHold() {
     marqueeHoldTimer = 2.0;
     marqueeScrollTime = 0;
+    lastInningMqDraw = -1;
   }
   const bluePowerTex = new THREE.TextureLoader().load('./assets/blue-power.jpg');
   bluePowerTex.colorSpace = THREE.SRGBColorSpace;
@@ -542,7 +546,13 @@ export function createGameLoop({
     registerAudioForUnlock,
   });
 
-  function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
+  let lightsCached = false;
+  const cachedLightObjs = [];
+  const cachedEmissiveMats = [];
+
+  function ensureLightsCached() {
+    if (lightsCached) return;
+    lightsCached = true;
     scene.traverse((obj) => {
       if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight || obj === lightShowFans) return;
       let p = obj.parent;
@@ -555,25 +565,35 @@ export function createGameLoop({
       if (distToElev < 3.6) return;
 
       if (obj.isLight) {
-        if (!savedLights.has(obj)) savedLights.set(obj, obj.intensity);
-        if (obj.isAmbientLight || obj.isHemisphereLight) {
-          obj.intensity = hemiFloor;
-        } else if (obj.isSpotLight && obj.intensity > 50 && spotKeep > 0) {
-          // Keep subtle infield fieldSpot outline for light show readability without pitch-black field
-          obj.intensity = savedLights.get(obj) * spotKeep;
-        } else {
-          obj.intensity = 0;
-        }
+        cachedLightObjs.push(obj);
       } else if (obj.isMesh && obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
-          if (m && typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0) {
-            if (!savedEmissives.has(m)) savedEmissives.set(m, m.emissiveIntensity);
-            m.emissiveIntensity = 0;
+          if (m && typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0 && !cachedEmissiveMats.includes(m)) {
+            cachedEmissiveMats.push(m);
           }
         }
       }
     });
+  }
+
+  function cacheAndDimStadium(envIntensity = 0.04, hemiFloor = 0.015, spotKeep = 0) {
+    ensureLightsCached();
+    for (const obj of cachedLightObjs) {
+      if (!savedLights.has(obj)) savedLights.set(obj, obj.intensity);
+      if (obj.isAmbientLight || obj.isHemisphereLight) {
+        obj.intensity = hemiFloor;
+      } else if (obj.isSpotLight && obj.intensity > 50 && spotKeep > 0) {
+        // Keep subtle infield fieldSpot outline for light show readability without pitch-black field
+        obj.intensity = savedLights.get(obj) * spotKeep;
+      } else {
+        obj.intensity = 0;
+      }
+    }
+    for (const m of cachedEmissiveMats) {
+      if (!savedEmissives.has(m)) savedEmissives.set(m, m.emissiveIntensity);
+      m.emissiveIntensity = 0;
+    }
     scene.environmentIntensity = envIntensity;
     materials.lightStripMat.color.setHex(0x090b10);
   }
@@ -646,6 +666,7 @@ export function createGameLoop({
       m.color.setHex(0x0d121a);
       m.needsUpdate = true;
     }
+    requestShadowUpdate?.();
   }
 
   function spawnAnomaly(wing, forcedPick = null) {
@@ -747,34 +768,18 @@ export function createGameLoop({
     } else if (pick === 'blackout_elevator') {
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
-      // Cache all non-elevator lights & emissive materials once, then plunge stadium into darkness
-      scene.traverse((obj) => {
-        if (obj === elevBeacon || obj === anomalyPointLight || obj === redCorridorPointLight) return;
-        let p = obj.parent;
-        while (p) {
-          if (p === anomalyGroup) return;
-          p = p.parent;
-        }
-        obj.getWorldPosition(tmpLightPos);
-        const distToElev = Math.hypot(tmpLightPos.x, tmpLightPos.z - -7.4);
-        if (distToElev < 3.6) return; // Keep elevator cab light & marquee bright!
-
-        if (obj.isLight) {
-          if (!savedLights.has(obj)) {
-            savedLights.set(obj, obj.intensity);
-          }
-        } else if (obj.isMesh && obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (m && typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0 && !savedEmissives.has(m)) {
-              savedEmissives.set(m, m.emissiveIntensity);
-            }
-          }
-        }
-      });
+      // Reuse pre-cached non-elevator lights & emissive materials (no runtime scene.traverse)
+      ensureLightsCached();
+      for (const obj of cachedLightObjs) {
+        if (!savedLights.has(obj)) savedLights.set(obj, obj.intensity);
+      }
+      for (const m of cachedEmissiveMats) {
+        if (!savedEmissives.has(m)) savedEmissives.set(m, m.emissiveIntensity);
+      }
 
       blackoutPending = true;
     }
+    requestShadowUpdate?.();
   }
 
   function updateHud() {
@@ -992,6 +997,7 @@ export function createGameLoop({
     state.mistakes = 0;
     state.startTime = performance.now();
     if (randomizeCorridorLights) randomizeCorridorLights();
+    requestShadowUpdate?.();
     updateHud();
     player.teleport(0.0, -6.05, 0.0, 0.0);
     resetMarqueeHold();
@@ -1198,36 +1204,47 @@ export function createGameLoop({
       }
 
       // Scroll LED Inning Marquee above the elevator ("第 X 局 / 9 局 · 新莊棒球場 2F")
+      // Throttled (~18 FPS) & distance-culled (distElev < 14) to avoid per-frame Canvas uploads
       if (inningMarquee) {
         if (marqueeHoldTimer > 0) {
           marqueeHoldTimer = Math.max(0, marqueeHoldTimer - dt);
         } else {
           marqueeScrollTime += dt;
         }
-        const ctx = inningMarquee.canvas.getContext('2d');
-        ctx.fillStyle = '#090d16';
-        ctx.fillRect(0, 0, 512, 96);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.lineWidth = 1;
-        for (let gy = 8; gy < 96; gy += 8) {
-          ctx.beginPath();
-          ctx.moveTo(0, gy);
-          ctx.lineTo(512, gy);
-          ctx.stroke();
+        const distElev = Math.hypot(pos.x, pos.z - -7.4);
+        const mqKey = `${state.inning}_${isMobileMarquee ? mobileMarqueeScale : 1}`;
+        const needsRedraw =
+          lastInningMqDraw < 0 ||
+          mqKey !== lastInningMqKey ||
+          (marqueeHoldTimer <= 0 && nowSec - lastInningMqDraw >= 0.055);
+        if (distElev < 14 && needsRedraw) {
+          lastInningMqDraw = nowSec;
+          lastInningMqKey = mqKey;
+          const ctx = inningMarquee.canvas.getContext('2d');
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(0, 0, 512, 96);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1;
+          for (let gy = 8; gy < 96; gy += 8) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(512, gy);
+            ctx.stroke();
+          }
+          const msg = `第 ${state.inning} 局 / 9 局   ·   新莊棒球場 2F   ·   `;
+          const activeScale = isMobileMarquee ? mobileMarqueeScale : 1.0;
+          const fontSize = Math.round(42 * activeScale);
+          const baselineY = Math.round(48 + fontSize * 0.34);
+          const startPadX = isMobileMarquee ? 16 : 0;
+          ctx.font = `bold ${fontSize}px "Noto Sans TC", monospace`;
+          ctx.fillStyle = '#fb923c';
+          ctx.textAlign = 'left';
+          const textW = ctx.measureText(msg).width;
+          const offset = (marqueeScrollTime * 90) % textW;
+          ctx.fillText(msg, startPadX - offset, baselineY);
+          ctx.fillText(msg, startPadX + textW - offset, baselineY);
+          inningMarquee.tex.needsUpdate = true;
         }
-        const msg = `第 ${state.inning} 局 / 9 局   ·   新莊棒球場 2F   ·   `;
-        const activeScale = isMobileMarquee ? mobileMarqueeScale : 1.0;
-        const fontSize = Math.round(42 * activeScale);
-        const baselineY = Math.round(48 + fontSize * 0.34);
-        const startPadX = isMobileMarquee ? 16 : 0;
-        ctx.font = `bold ${fontSize}px "Noto Sans TC", monospace`;
-        ctx.fillStyle = '#fb923c';
-        ctx.textAlign = 'left';
-        const textW = ctx.measureText(msg).width;
-        const offset = (marqueeScrollTime * 90) % textW;
-        ctx.fillText(msg, startPadX - offset, baselineY);
-        ctx.fillText(msg, startPadX + textW - offset, baselineY);
-        inningMarquee.tex.needsUpdate = true;
       }
 
       // Throttled (~18 FPS) & distance-culled exterior elevator lintel LED marquee

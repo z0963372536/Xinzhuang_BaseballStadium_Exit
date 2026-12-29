@@ -84,6 +84,11 @@ async function init() {
   }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  const requestShadowUpdate = () => {
+    renderer.shadowMap.needsUpdate = true;
+  };
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020308); // Deep new-moon night sky
@@ -299,6 +304,7 @@ async function init() {
     materials,
     isMobile,
     fieldLights: { hemiLight, sunLight, fieldSpot },
+    requestShadowUpdate,
     setLightShowFov: (active) => {
       if (!isMobile) return;
       lightShowFovActive = !!active;
@@ -340,6 +346,8 @@ async function init() {
   if (gameLoop.readyPromise) {
     await gameLoop.readyPromise;
   }
+  requestShadowUpdate();
+  setTimeout(requestShadowUpdate, 3000);
   setProgress(1, '完成');
   setTimeout(() => {
     loaderEl.classList.add('hidden');
