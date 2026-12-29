@@ -23,12 +23,15 @@ export function createNightAmbience() {
   let masterGain = null;
   let ambienceGain = null;
   let ambienceFilter = null;
+  let indoorHumGain = null;
+  let indoorHumOsc = null;
   let trafficBusGain = null;
   let trafficFilter = null;
 
   let started = false;
   let loading = false;
   let ambienceMuted = false;
+  let globalMuted = false;
   const buffers = {
     ambience: null,
     scooter: null,
@@ -57,8 +60,23 @@ export function createNightAmbience() {
     ctx = new AudioCtx();
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = 1.0;
+    masterGain.gain.value = globalMuted ? 0.0001 : 1.0;
     masterGain.connect(ctx.destination);
+
+    // Subtle 58Hz indoor concourse HVAC / ballast hum (kept very low at ~0.022)
+    const humFilter = ctx.createBiquadFilter();
+    humFilter.type = 'lowpass';
+    humFilter.frequency.value = 140;
+    indoorHumGain = ctx.createGain();
+    indoorHumGain.gain.value = 0.0001;
+    humFilter.connect(indoorHumGain);
+    indoorHumGain.connect(masterGain);
+
+    indoorHumOsc = ctx.createOscillator();
+    indoorHumOsc.type = 'triangle';
+    indoorHumOsc.frequency.value = 58;
+    indoorHumOsc.connect(humFilter);
+    indoorHumOsc.start(0);
 
     // Night park ambience bus
     ambienceFilter = ctx.createBiquadFilter();
@@ -415,6 +433,10 @@ export function createNightAmbience() {
     ambienceGain?.gain.setTargetAtTime(targetAmbGain, now, 0.25);
     ambienceFilter?.frequency.setTargetAtTime(targetAmbFreq, now, 0.35);
 
+    // Subtle indoor corridor hum (only audible outside elevator & inside stadium concourse)
+    const targetHum = ambienceMuted || inElevator ? 0.0001 : Math.abs(pos.z) < 95 ? 0.022 : 0.008;
+    indoorHumGain?.gain.setTargetAtTime(targetHum, now, 0.35);
+
     // 2. Hexing St. traffic occlusion (outside stadium concrete wall):
     //    - 3B / A-wing (x < -5) is closest to Hexing St.
     //    - Center / Home plate -> moderate
@@ -455,9 +477,32 @@ export function createNightAmbience() {
     }
   };
   window.addEventListener('pointerdown', unlockHandler, { passive: true });
+  window.addEventListener('touchstart', unlockHandler, { passive: true });
   window.addEventListener('keydown', unlockHandler, { passive: true });
   document.addEventListener('visibilitychange', resumeIfVisible);
   window.addEventListener('focus', focusResumeHandler);
+
+  function playSubBassHit(peak = 0.24, dur = 0.9) {
+    const audioCtx = ensureContext();
+    if (!audioCtx || audioCtx.state !== 'running' || !masterGain || globalMuted) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(65, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + dur);
+    filter.type = 'lowpass';
+    filter.frequency.value = 140;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
+  }
 
   return {
     start,
@@ -468,17 +513,30 @@ export function createNightAmbience() {
         ambienceGain.gain.setTargetAtTime(ambienceMuted ? 0.0001 : 0.28, now, 0.2);
       }
     },
+    setGlobalMuted(muted) {
+      globalMuted = !!muted;
+      if (ctx && masterGain) {
+        masterGain.gain.setTargetAtTime(globalMuted ? 0.0001 : 1.0, ctx.currentTime, 0.04);
+      }
+    },
     updateSpatial,
     playElevatorDing,
     playElevatorDoor,
     playElevatorMove,
     playFloodlightOff,
+    playSubBassHit,
     dispose() {
       if (nextVehicleTimer !== null) clearTimeout(nextVehicleTimer);
       window.removeEventListener('pointerdown', unlockHandler);
+      window.removeEventListener('touchstart', unlockHandler);
       window.removeEventListener('keydown', unlockHandler);
       document.removeEventListener('visibilitychange', resumeIfVisible);
       window.removeEventListener('focus', focusResumeHandler);
+      if (indoorHumOsc) {
+        try {
+          indoorHumOsc.stop();
+        } catch {}
+      }
       if (ambienceSource) {
         try {
           ambienceSource.stop();

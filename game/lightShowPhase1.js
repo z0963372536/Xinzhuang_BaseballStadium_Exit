@@ -996,6 +996,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
 
   let activeElapsed = 0;
   let pitchFired = false;
+  let moundSubFired = false;
   let ballActive = false;
   let ballT = 0;
   const pitchStart = new THREE.Vector3(0.32, -4.65, -79.2);
@@ -1007,6 +1008,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
     lastSbDraw = -1;
     activeElapsed = 0;
     pitchFired = false;
+    moundSubFired = false;
     ballActive = false;
     ballT = 0;
     moundGroup.visible = false;
@@ -1257,6 +1259,10 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
         : activeElapsed;
 
     if (songT >= 52.0) {
+      if (!moundSubFired) {
+        moundSubFired = true;
+        stadiumHooks.onSubBassHit?.();
+      }
       moundGroup.visible = true;
       moundPitcherPivot.visible = true;
       const pX = playerPos ? playerPos.x : 0;
@@ -1330,6 +1336,7 @@ export function createLightShowFans(seatAnchors = [], targetCount = 750, stadium
       // 66.0s: Fire single normal-sized fastball straight at player camera
       if (songT >= 66.0 && !pitchFired) {
         pitchFired = true;
+        stadiumHooks.onSubBassHit?.();
         ballActive = true;
         ballT = 0;
         pitchStart.set(0.38, -4.65, -79.4);

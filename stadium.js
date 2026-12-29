@@ -376,6 +376,22 @@ async function init() {
   });
   document.getElementById('restartBtn')?.addEventListener('click', () => gameLoop.restart());
 
+  const muteBtn = document.getElementById('muteBtn');
+  if (muteBtn) {
+    const syncMuteLabel = () => {
+      muteBtn.textContent = gameLoop.isGlobalMuted() ? '音效：靜音' : '音效：開';
+    };
+    syncMuteLabel();
+    const stopTouch = (e) => e.stopPropagation();
+    muteBtn.addEventListener('pointerdown', stopTouch);
+    muteBtn.addEventListener('touchstart', stopTouch, { passive: true });
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      gameLoop.setGlobalMuted(!gameLoop.isGlobalMuted());
+      syncMuteLabel();
+    });
+  }
+
   window.addEventListener('resize', () => {
     updateCameraFov();
     renderer.setSize(window.innerWidth, window.innerHeight);

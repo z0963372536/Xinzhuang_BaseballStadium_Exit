@@ -69,14 +69,69 @@ export function createGameLoop({
 }) {
   const nightAmbience = createNightAmbience();
 
-  // Shared mobile Audio unlock registry (unlocks all anomaly Audio elements on first user gesture)
+  // Shared mobile Audio unlock registry & anti-pop fade helpers
+  const AUDIO_MUTE_KEY = 'game_audio_muted';
+  let globalMuted = false;
+  try {
+    globalMuted = localStorage.getItem(AUDIO_MUTE_KEY) === '1';
+  } catch {}
+  nightAmbience.setGlobalMuted(globalMuted);
+
+  const audioFadeTimers = new WeakMap();
+  function cancelAudioFade(audioEl, restoreVol = null) {
+    if (!audioEl) return;
+    const prevTimer = audioFadeTimers.get(audioEl);
+    if (prevTimer) {
+      clearInterval(prevTimer);
+      audioFadeTimers.delete(audioEl);
+    }
+    if (restoreVol !== null) {
+      audioEl.volume = restoreVol;
+    }
+  }
+  function fadeOutAndPause(audioEl, ms = 100) {
+    if (!audioEl) return;
+    cancelAudioFade(audioEl);
+    if (audioEl.paused) {
+      audioEl.currentTime = 0;
+      return;
+    }
+    const startVol = audioEl.volume;
+    const steps = Math.max(2, Math.round(ms / 20));
+    let step = 0;
+    const timer = setInterval(() => {
+      step++;
+      const t = step / steps;
+      audioEl.volume = Math.max(0, startVol * (1 - t));
+      if (step >= steps) {
+        clearInterval(timer);
+        audioFadeTimers.delete(audioEl);
+        audioEl.pause();
+        audioEl.currentTime = 0;
+        audioEl.volume = startVol;
+      }
+    }, Math.max(15, Math.round(ms / steps)));
+    audioFadeTimers.set(audioEl, timer);
+  }
+
   const unlockableAudios = [];
   const unlockedAudios = new WeakSet();
   function registerAudioForUnlock(audioEl) {
     if (audioEl && !unlockableAudios.includes(audioEl)) {
+      audioEl.muted = globalMuted;
       unlockableAudios.push(audioEl);
     }
     return audioEl;
+  }
+  function setGlobalMuted(muted) {
+    globalMuted = !!muted;
+    nightAmbience.setGlobalMuted(globalMuted);
+    for (const a of unlockableAudios) {
+      a.muted = globalMuted;
+    }
+    try {
+      localStorage.setItem(AUDIO_MUTE_KEY, globalMuted ? '1' : '0');
+    } catch {}
   }
   function unlockAllRegisteredAudios() {
     for (const a of unlockableAudios) {
@@ -87,12 +142,12 @@ export function createGameLoop({
         .then(() => {
           a.pause();
           a.currentTime = 0;
-          a.muted = false;
+          a.muted = globalMuted;
           a.volume = prevVol;
           unlockedAudios.add(a);
         })
         .catch(() => {
-          a.muted = false;
+          a.muted = globalMuted;
           a.volume = prevVol;
         });
     }
@@ -526,6 +581,7 @@ export function createGameLoop({
           setTimeout(() => ui.fadeEl.classList.remove('active'), 260);
         }
       },
+      onSubBassHit: () => nightAmbience.playSubBassHit(0.22, 0.85),
       onLightShowEnded: () => {
         if (state.anomalyId === 'light_show_phase1' && lightShowFans.visible) {
           clearAnomalies();
@@ -544,6 +600,8 @@ export function createGameLoop({
     isMobile,
     setAmbienceMuted: (muted) => nightAmbience.setAmbienceMuted(muted),
     registerAudioForUnlock,
+    fadeOutAndPause,
+    cancelAudioFade,
   });
 
   let lightsCached = false;
@@ -608,8 +666,7 @@ export function createGameLoop({
       clearTimeout(fallBallTimer);
       fallBallTimer = null;
     }
-    fallBallAudio.pause();
-    fallBallAudio.currentTime = 0;
+    fadeOutAndPause(fallBallAudio, 100);
     flyingBallsActive = false;
     flyingBallsGroup.visible = false;
     lightShowFans.visible = false;
@@ -765,6 +822,7 @@ export function createGameLoop({
       setLightShowFov?.(true);
       cacheAndDimStadium(0.01, 0.02, 0.06);
       lightShowFans.visible = true;
+      nightAmbience.playSubBassHit(0.24, 0.9);
     } else if (pick === 'blackout_elevator') {
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
@@ -1149,6 +1207,8 @@ export function createGameLoop({
       if (ui.victoryEl) ui.victoryEl.classList.add('hidden');
       startIntro();
     },
+    setGlobalMuted,
+    isGlobalMuted: () => globalMuted,
     update(dt, nowSec) {
       fpsFrameCount += 1;
       const fpsNowMs = performance.now();
@@ -1419,6 +1479,7 @@ export function createGameLoop({
         const pastA3orB3 = pos.z < Math.min(PILLAR_PAIRS[10].inner.z, PILLAR_PAIRS[19].inner.z);
         if (pastA3orB3) {
           netGonePendingTrigger = false;
+          cancelAudioFade(fallBallAudio, 0.85);
           fallBallAudio.currentTime = 0;
           fallBallAudio.play().catch(() => {});
           fallBallTimer = setTimeout(startSingleBallFlight, 750);

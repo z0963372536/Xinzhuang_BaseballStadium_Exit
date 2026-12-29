@@ -22,6 +22,8 @@ export function createExtraAnomalies({
   isMobile = false,
   setAmbienceMuted = null,
   registerAudioForUnlock = null,
+  fadeOutAndPause = null,
+  cancelAudioFade = null,
 }) {
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
@@ -371,6 +373,7 @@ export function createExtraAnomalies({
     rainLines.visible = true;
     if (scene.background) scene.background.setHex(0x0b1220);
     if (scene.fog) scene.fog.color.setHex(0x0b1220);
+    cancelAudioFade?.(thunderAudio, 0.55);
     thunderAudio.currentTime = 0;
     thunderAudio.play().catch(() => {});
   }
@@ -917,8 +920,11 @@ export function createExtraAnomalies({
       if (scene.background) scene.background.setHex(origBgHex);
       if (scene.fog) scene.fog.color.setHex(origFogHex);
       scene.environmentIntensity = origEnvIntensity;
-      thunderAudio.pause();
-      thunderAudio.currentTime = 0;
+      if (fadeOutAndPause) fadeOutAndPause(thunderAudio, 100);
+      else {
+        thunderAudio.pause();
+        thunderAudio.currentTime = 0;
+      }
     }
 
     sitActive = false;
@@ -929,10 +935,15 @@ export function createExtraAnomalies({
     burnTriggered = false;
     fireGroup.visible = false;
     fireLight.intensity = 0;
-    fireRushAudio.pause();
-    fireRushAudio.currentTime = 0;
-    fireCracklingAudio.pause();
-    fireCracklingAudio.currentTime = 0;
+    if (fadeOutAndPause) {
+      fadeOutAndPause(fireRushAudio, 100);
+      fadeOutAndPause(fireCracklingAudio, 100);
+    } else {
+      fireRushAudio.pause();
+      fireRushAudio.currentTime = 0;
+      fireCracklingAudio.pause();
+      fireCracklingAudio.currentTime = 0;
+    }
   }
 
   function update(dt, nowSec, playerPos) {
@@ -1039,8 +1050,10 @@ export function createExtraAnomalies({
             burnTriggered = true;
             fireGroup.position.set(entry.innerX, 0, entry.innerZ);
             fireGroup.visible = true;
+            cancelAudioFade?.(fireRushAudio, 0.65);
             fireRushAudio.currentTime = 0;
             fireRushAudio.play().catch(() => {});
+            cancelAudioFade?.(fireCracklingAudio, 0.55);
             fireCracklingAudio.currentTime = 0;
             fireCracklingAudio.play().catch(() => {});
             break;
@@ -1048,6 +1061,9 @@ export function createExtraAnomalies({
         }
       }
       if (burnTriggered) {
+        const distToFire = Math.hypot(playerPos.x - fireGroup.position.x, playerPos.z - fireGroup.position.z);
+        const atten = Math.max(0.07, Math.min(1, 1 - (distToFire - 2.0) / 16.0));
+        fireCracklingAudio.volume = 0.55 * atten;
         fireShaderMat.uniforms.uTime.value = nowSec;
         for (let i = 0; i < sparkCount; i++) {
           const sm = sparkMeta[i];
