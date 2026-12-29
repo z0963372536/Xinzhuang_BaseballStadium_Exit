@@ -763,7 +763,7 @@ export function createGameLoop({
       applyMobileFieldBoost(false);
       groups.concourse?.userData.setMobileCorridorBoost?.(false);
       setLightShowFov?.(true);
-      cacheAndDimStadium(0.18, 0.075, 0.22);
+      cacheAndDimStadium(0.01, 0.02, 0.06);
       lightShowFans.visible = true;
     } else if (pick === 'blackout_elevator') {
       applyMobileFieldBoost(false);
