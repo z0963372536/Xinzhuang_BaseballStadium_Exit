@@ -42,7 +42,7 @@ async function init() {
     antialias: !isMobile,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.0 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -118,12 +118,17 @@ async function init() {
     scene.userData.skyDome = skyDome;
   });
 
-  // Environment IBL reflection via RoomEnvironment + PMREMGenerator (zero external HDRI)
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = roomEnvTex;
-  scene.environmentIntensity = 0.09;
-  pmremGenerator.dispose();
+  // Environment IBL reflection via RoomEnvironment + PMREMGenerator (desktop only; skipped on mobile for iOS Safari FPS)
+  if (!isMobile) {
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = roomEnvTex;
+    scene.environmentIntensity = 0.09;
+    pmremGenerator.dispose();
+  } else {
+    scene.environment = null;
+    scene.environmentIntensity = 0;
+  }
 
   const camera = new THREE.PerspectiveCamera(
     68,
@@ -150,7 +155,7 @@ async function init() {
   updateCameraFov();
 
   // Lighting: deep blackout hemisphere + faint moonlight + dramatic infield mound spotlight
-  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.22 : 0.06);
+  const hemiLight = new THREE.HemisphereLight(0x141e30, 0x0b0d12, isMobile ? 0.26 : 0.06);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0x384b6b, isMobile ? 0.16 : 0.09);
